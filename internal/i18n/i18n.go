@@ -40,19 +40,19 @@ func Current() Lang { return current }
 func IsSpanish() bool { return current == Spanish }
 
 const (
-	KeySinPermisos   = "Sin permisos para modificar la red. Agregá tu usuario al grupo 'network' o autenticate con polkit."
-	KeyPwdIncorrecta = "Contraseña incorrecta o el método de seguridad de la red no coincide."
-	KeyNoEncontrada  = "No se encontró la red o la conexión. Puede haberse alejado del alcance o haber sido eliminada."
-	KeyTimeout       = "NetworkManager no respondió a tiempo. Reintentá o revisá el estado con 'nmcli general status'."
-	KeyHardwareOcup  = "El adaptador Wi-Fi no puede hacer hotspot mientras está conectado a una red."
-	KeyYaActiva      = "La conexión ya estaba activa."
-	KeySinNM         = "No se puede contactar a NetworkManager. Verificá que el servicio esté corriendo."
-	KeyGenerico      = "NetworkManager rechazó la operación"
+	KeyNoPermission  = "No permission to modify the network. Add your user to the 'network' group or authenticate with polkit."
+	KeyBadPassword   = "Incorrect password or the network security method does not match."
+	KeyNotFound      = "Network or connection not found. It may be out of range or have been removed."
+	KeyTimeout       = "NetworkManager did not respond in time. Retry or check the status with 'nmcli general status'."
+	KeyHardwareBusy  = "The Wi-Fi adapter cannot host a hotspot while connected to a network."
+	KeyAlreadyActive = "The connection was already active."
+	KeyNoNM          = "Cannot contact NetworkManager. Check that the service is running."
+	KeyGeneric       = "NetworkManager rejected the operation"
 )
 
 func T(s string) string {
-	if current == English {
-		if v, ok := en[s]; ok {
+	if current == Spanish {
+		if v, ok := es[s]; ok {
 			return v
 		}
 	}

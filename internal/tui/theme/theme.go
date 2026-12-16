@@ -1,6 +1,7 @@
 package theme
 
 import (
+	"github.com/Stuko0/SNet/internal/i18n"
 	"github.com/charmbracelet/lipgloss"
 	"github.com/lrstanley/go-nf/glyphs/fa"
 )
@@ -114,9 +115,9 @@ var (
 )
 
 var TabTitles = []string{
-	" " + fa.Terminal.String() + " Estado ",
+	" " + fa.Terminal.String() + i18n.T(" Status "),
 	" " + fa.Signal.String() + " Wi-Fi  ",
-	" " + fa.Database.String() + " Guardadas ",
+	" " + fa.Database.String() + i18n.T(" Saved "),
 	" " + fa.Shield.String() + " VPN   ",
-	" " + fa.Bolt.String() + " Hotspot ",
+	" " + fa.Bolt.String() + i18n.T(" Hotspot "),
 }

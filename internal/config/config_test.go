@@ -19,14 +19,14 @@ func TestLoadSinArchivoDevuelveDefaults(t *testing.T) {
 
 	cfg, err := LoadConfig()
 	if err != nil {
-		t.Fatalf("no debería fallar sin archivo: %v", err)
+		t.Fatalf("should not fail without a file: %v", err)
 	}
 	def := Default()
 	if cfg.LastTab != def.LastTab {
-		t.Errorf("LastTab = %d, se esperaba %d", cfg.LastTab, def.LastTab)
+		t.Errorf("LastTab = %d, expected %d", cfg.LastTab, def.LastTab)
 	}
 	if cfg.ConfirmDelete != def.ConfirmDelete {
-		t.Errorf("ConfirmDelete = %v, se esperaba %v", cfg.ConfirmDelete, def.ConfirmDelete)
+		t.Errorf("ConfirmDelete = %v, expected %v", cfg.ConfirmDelete, def.ConfirmDelete)
 	}
 }
 
@@ -38,15 +38,15 @@ func TestSaveYLoadRoundtrip(t *testing.T) {
 	cfg.RefreshSec = 30
 	cfg.ConfirmDelete = false
 	if err := SaveConfig(cfg); err != nil {
-		t.Fatalf("SaveConfig falló: %v", err)
+		t.Fatalf("SaveConfig failed: %v", err)
 	}
 	if _, err := os.Stat(path); err != nil {
-		t.Fatalf("no se creó el archivo: %v", err)
+		t.Fatalf("file was not created: %v", err)
 	}
 
 	got, err := LoadConfig()
 	if err != nil {
-		t.Fatalf("LoadConfig falló: %v", err)
+		t.Fatalf("LoadConfig failed: %v", err)
 	}
 	if got.LastTab != 3 || got.RefreshSec != 30 || got.ConfirmDelete {
 		t.Errorf("roundtrip incorrecto: %+v", got)
@@ -58,41 +58,41 @@ func TestLoadConfigCorruptaNoRompe(t *testing.T) {
 	if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(path, []byte("esto no es = = toml [[["), 0644); err != nil {
+	if err := os.WriteFile(path, []byte("this is not = = toml [[["), 0644); err != nil {
 		t.Fatal(err)
 	}
 
 	cfg, err := LoadConfig()
 	if err != nil {
-		t.Fatalf("debería caer a defaults en vez de fallar: %v", err)
+		t.Fatalf("should fall back to defaults instead of failing: %v", err)
 	}
 	if cfg.LastTab != 0 {
-		t.Errorf("LastTab = %d, se esperaba 0 (default)", cfg.LastTab)
+		t.Errorf("LastTab = %d, expected 0 (default)", cfg.LastTab)
 	}
 }
 
-func TestNormalizeCorrigeValoresInvalidos(t *testing.T) {
-	casos := []struct {
+func TestNormalizeFixesInvalidValues(t *testing.T) {
+	cases := []struct {
 		desc string
 		in   Config
 		want Config
 	}{
 		{"tab negativa", Config{LastTab: -1, ConfirmDelete: true}, Config{LastTab: 0, ConfirmDelete: true}},
-		{"tab fuera de rango", Config{LastTab: 99, ConfirmDelete: true}, Config{LastTab: 0, ConfirmDelete: true}},
-		{"tab válida se respeta", Config{LastTab: 4, ConfirmDelete: true}, Config{LastTab: 4, ConfirmDelete: true}},
+		{"tab out of range", Config{LastTab: 99, ConfirmDelete: true}, Config{LastTab: 0, ConfirmDelete: true}},
+		{"valid tab is respected", Config{LastTab: 4, ConfirmDelete: true}, Config{LastTab: 4, ConfirmDelete: true}},
 		{"refresh negativo", Config{RefreshSec: -5}, Config{RefreshSec: 0}},
-		{"refresh demasiado bajo se sube", Config{RefreshSec: 1}, Config{RefreshSec: 5}},
-		{"refresh válido se respeta", Config{RefreshSec: 30}, Config{RefreshSec: 30}},
-		{"refresh enorme se acota", Config{RefreshSec: 99999}, Config{RefreshSec: 3600}},
+		{"too-low refresh is raised", Config{RefreshSec: 1}, Config{RefreshSec: 5}},
+		{"valid refresh is respected", Config{RefreshSec: 30}, Config{RefreshSec: 30}},
+		{"huge refresh is capped", Config{RefreshSec: 99999}, Config{RefreshSec: 3600}},
 	}
-	for _, c := range casos {
+	for _, c := range cases {
 		got := c.in
 		got.normalize()
 		if got.LastTab != c.want.LastTab {
-			t.Errorf("%s: LastTab = %d, se esperaba %d", c.desc, got.LastTab, c.want.LastTab)
+			t.Errorf("%s: LastTab = %d, expected %d", c.desc, got.LastTab, c.want.LastTab)
 		}
 		if got.RefreshSec != c.want.RefreshSec {
-			t.Errorf("%s: RefreshSec = %d, se esperaba %d", c.desc, got.RefreshSec, c.want.RefreshSec)
+			t.Errorf("%s: RefreshSec = %d, expected %d", c.desc, got.RefreshSec, c.want.RefreshSec)
 		}
 	}
 }
@@ -103,18 +103,18 @@ func TestSaveEsAtomico(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(path + ".tmp"); !os.IsNotExist(err) {
-		t.Errorf("quedó el archivo temporal %s.tmp", path)
+		t.Errorf("temporary file left behind %s.tmp", path)
 	}
 }
 
 func TestNumTabsEsPositivo(t *testing.T) {
 	if NumTabs <= 0 {
-		t.Fatal("NumTabs debe ser positivo")
+		t.Fatal("NumTabs must be positive")
 	}
 
 	cfg := Config{LastTab: NumTabs - 1}
 	cfg.normalize()
 	if cfg.LastTab != NumTabs-1 {
-		t.Errorf("el último índice válido (%d) se normalizó a %d", NumTabs-1, cfg.LastTab)
+		t.Errorf("last valid index (%d) was normalized to %d", NumTabs-1, cfg.LastTab)
 	}
 }

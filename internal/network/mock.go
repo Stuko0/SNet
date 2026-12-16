@@ -2,6 +2,7 @@ package network
 
 import (
 	"errors"
+	"strings"
 	"sync"
 )
 
@@ -34,20 +35,20 @@ type MockClient struct {
 	AddWiFiErr error
 	AddVPNErr  error
 
-	Llamadas []string
+	Calls []string
 }
 
-func (m *MockClient) anotar(s string) {
+func (m *MockClient) recordCall(s string) {
 	m.mu.Lock()
-	m.Llamadas = append(m.Llamadas, s)
+	m.Calls = append(m.Calls, s)
 	m.mu.Unlock()
 }
 
-func (m *MockClient) LlamadasCon(sub string) []string {
+func (m *MockClient) CallsCon(sub string) []string {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	var out []string
-	for _, l := range m.Llamadas {
+	for _, l := range m.Calls {
 		if containsStr(l, sub) {
 			out = append(out, l)
 		}
@@ -58,15 +59,15 @@ func (m *MockClient) LlamadasCon(sub string) []string {
 func (m *MockClient) UltimaLlamada() string {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if len(m.Llamadas) == 0 {
+	if len(m.Calls) == 0 {
 		return ""
 	}
-	return m.Llamadas[len(m.Llamadas)-1]
+	return m.Calls[len(m.Calls)-1]
 }
 
 func (m *MockClient) Reset() {
 	m.mu.Lock()
-	m.Llamadas = nil
+	m.Calls = nil
 	m.mu.Unlock()
 }
 
@@ -80,17 +81,17 @@ func containsStr(s, sub string) bool {
 }
 
 func (m *MockClient) GetGeneralStatus() string {
-	m.anotar("general status")
+	m.recordCall("general status")
 	return m.GeneralStatus
 }
 
 func (m *MockClient) GetConnectivity() ConnectivityStatus {
-	m.anotar("connectivity")
+	m.recordCall("connectivity")
 	return m.Connectivity
 }
 
 func (m *MockClient) GetActiveConnection() (*NetworkState, error) {
-	m.anotar("active connection")
+	m.recordCall("active connection")
 	if m.StateErr != nil {
 		return nil, m.StateErr
 	}
@@ -101,7 +102,7 @@ func (m *MockClient) GetActiveConnection() (*NetworkState, error) {
 }
 
 func (m *MockClient) ScanWiFi(rescan bool) ([]WiFiNetwork, error) {
-	m.anotar("scan wifi")
+	m.recordCall("scan wifi")
 	if m.ScanErr != nil {
 		return nil, m.ScanErr
 	}
@@ -109,7 +110,7 @@ func (m *MockClient) ScanWiFi(rescan bool) ([]WiFiNetwork, error) {
 }
 
 func (m *MockClient) GetConnections() ([]Connection, error) {
-	m.anotar("get connections")
+	m.recordCall("get connections")
 	if m.ConnsErr != nil {
 		return nil, m.ConnsErr
 	}
@@ -117,7 +118,7 @@ func (m *MockClient) GetConnections() ([]Connection, error) {
 }
 
 func (m *MockClient) GetVPNs() ([]VPNConnection, error) {
-	m.anotar("get vpns")
+	m.recordCall("get vpns")
 	if m.VPNsErr != nil {
 		return nil, m.VPNsErr
 	}
@@ -126,71 +127,71 @@ func (m *MockClient) GetVPNs() ([]VPNConnection, error) {
 
 func (m *MockClient) ConnectToWiFi(ssid, password string) error {
 
-	m.anotar("connect wifi " + ssid)
+	m.recordCall("connect wifi " + ssid)
 	return m.ConnectErr
 }
 
 func (m *MockClient) Disconnect(device string) error {
-	m.anotar("disconnect " + device)
+	m.recordCall("disconnect " + device)
 	return m.DownErr
 }
 
 func (m *MockClient) DeleteConnection(name string) error {
-	m.anotar("delete " + name)
+	m.recordCall("delete " + name)
 	return m.DeleteErr
 }
 
 func (m *MockClient) GetConnectionPassword(name string) (string, error) {
-	m.anotar("password " + name)
+	m.recordCall("password " + name)
 	if m.PasswordErr != nil {
 		return "", m.PasswordErr
 	}
 	if m.Password == "" {
-		return "", errors.New("sin contraseña")
+		return "", errors.New("no password")
 	}
 	return m.Password, nil
 }
 
 func (m *MockClient) GetConnectionSettings(name string, settings ...string) (map[string]string, error) {
-	m.anotar("settings " + name)
+	m.recordCall("settings " + name)
 	if m.SettingsErr != nil {
 		return nil, m.SettingsErr
 	}
 	return m.Settings, nil
 }
 
-func (m *MockClient) ModifyConnection(name, setting, value string) error {
-	m.anotar("modify " + name + " " + setting)
+func (m *MockClient) ModifyConnection(name string, settings ...string) error {
+	m.recordCall("modify " + name + " " + strings.Join(settings, " "))
 	return m.ModifyErr
 }
 
 func (m *MockClient) ConnectionUp(name string) error {
-	m.anotar("up " + name)
+	m.recordCall("up " + name)
 	return m.UpErr
 }
 
 func (m *MockClient) ConnectionDown(name string) error {
-	m.anotar("down " + name)
+	m.recordCall("down " + name)
 	return m.DownErr
 }
 
 func (m *MockClient) AddWiFiConnection(ssid, password string) error {
-	m.anotar("add wifi " + ssid)
+	m.recordCall("add wifi " + ssid)
 	return m.AddWiFiErr
 }
 
 func (m *MockClient) HotspotStart(cfg HotspotConfig) error {
-	m.anotar("hotspot start " + cfg.SSID)
+	m.recordCall("hotspot start " + cfg.SSID)
 	return m.HotspotErr
 }
 
 func (m *MockClient) HotspotStop() error {
-	m.anotar("hotspot stop")
+	m.recordCall("hotspot stop")
 	return m.HotspotErr
 }
 
 func (m *MockClient) HotspotStatus() (*HotspotConfig, error) {
-	m.anotar("hotspot status")
+	m.recordCall("hotspot status")
 	if m.HotspotErr != nil {
 		return nil, m.HotspotErr
 	}
@@ -201,22 +202,22 @@ func (m *MockClient) HotspotStatus() (*HotspotConfig, error) {
 }
 
 func (m *MockClient) GetHotspotIface() string {
-	m.anotar("hotspot iface")
+	m.recordCall("hotspot iface")
 	return m.HotspotIface
 }
 
 func (m *MockClient) AddOpenVPNConnection(name, remote, port, username, password string) error {
-	m.anotar("add openvpn " + name)
+	m.recordCall("add openvpn " + name)
 	return m.AddVPNErr
 }
 
 func (m *MockClient) AddWireGuardConnection(name, iface, configFile string) error {
-	m.anotar("add wireguard " + name)
+	m.recordCall("add wireguard " + name)
 	return m.AddVPNErr
 }
 
 func (m *MockClient) AddSSTPConnection(name, server, username, password string) error {
-	m.anotar("add sstp " + name)
+	m.recordCall("add sstp " + name)
 	return m.AddVPNErr
 }
 

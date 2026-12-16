@@ -8,7 +8,7 @@ import (
 )
 
 func TestTimeoutForClasificaComandos(t *testing.T) {
-	casos := []struct {
+	cases := []struct {
 		args []string
 		want time.Duration
 		desc string
@@ -17,7 +17,7 @@ func TestTimeoutForClasificaComandos(t *testing.T) {
 		{[]string{"networking", "connectivity"}, timeoutQuery, "conectividad"},
 		{[]string{"-t", "-f", "NAME,TYPE", "connection", "show"}, timeoutQuery, "listado"},
 		{[]string{"device", "wifi", "list", "--rescan", "yes"}, timeoutConnect, "escaneo"},
-		{[]string{"device", "wifi", "connect", "Casa", "password", "x"}, timeoutConnect, "conexión wifi"},
+		{[]string{"device", "wifi", "connect", "Casa", "password", "x"}, timeoutConnect, "WiFi connection"},
 		{[]string{"connection", "modify", "Casa", "ipv4.dns", "1.1.1.1"}, timeoutModify, "modificar"},
 		{[]string{"connection", "delete", "Casa"}, timeoutModify, "borrar"},
 		{[]string{"connection", "up", "Casa"}, timeoutModify, "activar"},
@@ -26,60 +26,60 @@ func TestTimeoutForClasificaComandos(t *testing.T) {
 		{[]string{"radio", "wifi", "off"}, timeoutModify, "radio"},
 		{[]string{"connection", "add", "type", "vpn", "vpn-type", "openvpn"}, timeoutVPNActivate, "crear VPN"},
 	}
-	for _, c := range casos {
+	for _, c := range cases {
 		if got := timeoutFor(c.args); got != c.want {
-			t.Errorf("%s: timeoutFor(%v) = %v, se esperaba %v", c.desc, c.args, got, c.want)
+			t.Errorf("%s: timeoutFor(%v) = %v, expected %v", c.desc, c.args, got, c.want)
 		}
 	}
 }
 
 func TestRunCmdTimeoutMataProcesoColgado(t *testing.T) {
 
-	inicio := time.Now()
+	start := time.Now()
 	_, err := runCmdTimeout(time.Nanosecond, "general", "status")
-	transcurrido := time.Since(inicio)
+	transcurrido := time.Since(start)
 
 	if err == nil {
-		t.Fatal("se esperaba error por timeout")
+		t.Fatal("expected timeout error")
 	}
 
 	var nerr *NmcliError
 	if !errors.As(err, &nerr) {
-		t.Fatalf("se esperaba *NmcliError, se obtuvo %T", err)
+		t.Fatalf("expected *NmcliError, got %T", err)
 	}
 	if !nerr.IsTimeout() {
-		t.Errorf("IsTimeout() = false; el error debería marcar timeout (err=%v)", err)
+		t.Errorf("IsTimeout() = false; the error should mark timeout (err=%v)", err)
 	}
 	if nerr.Timeout != time.Nanosecond {
-		t.Errorf("Timeout = %v, se esperaba 1ns", nerr.Timeout)
+		t.Errorf("Timeout = %v, expected 1ns", nerr.Timeout)
 	}
 
 	if transcurrido > 3*time.Second {
-		t.Errorf("tardó %v en cortar; debería ser casi inmediato", transcurrido)
+		t.Errorf("took %v en cut off; should ser nearly immediate", transcurrido)
 	}
 }
 
 func TestRunCmdTimeoutRespetaComandoRapido(t *testing.T) {
 	out, err := runCmdTimeout(10*time.Second, "general", "status")
 	if err != nil {
-		t.Fatalf("nmcli general status falló: %v", err)
+		t.Fatalf("nmcli general status failed: %v", err)
 	}
 	if !strings.Contains(out, "STATE") {
-		t.Errorf("salida inesperada: %q", out)
+		t.Errorf("unexpected output: %q", out)
 	}
 }
 
 func TestIsTimeoutFalsoEnErrorNormal(t *testing.T) {
 
-	_, err := runCmdTimeout(5*time.Second, "subcomando-que-no-existe")
+	_, err := runCmdTimeout(5*time.Second, "nonexistent-subcommand")
 	if err == nil {
-		t.Fatal("se esperaba error")
+		t.Fatal("expected error")
 	}
 	var nerr *NmcliError
 	if !errors.As(err, &nerr) {
-		t.Fatalf("se esperaba *NmcliError, se obtuvo %T", err)
+		t.Fatalf("expected *NmcliError, got %T", err)
 	}
 	if nerr.IsTimeout() {
-		t.Errorf("IsTimeout() = true, pero fue un error normal: %v", err)
+		t.Errorf("IsTimeout() = true, but was a regular error: %v", err)
 	}
 }

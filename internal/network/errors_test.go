@@ -9,15 +9,15 @@ import (
 )
 
 func TestNmcliErrorNoFiltraSecretos(t *testing.T) {
-	casos := []struct {
+	cases := []struct {
 		desc string
 		args []string
 	}{
-		{"password de wifi", []string{"device", "wifi", "connect", "Casa", "password", "hunter2"}},
-		{"psk de conexión", []string{"connection", "add", "type", "wifi", "802-11-wireless-security.psk", "hunter2"}},
+		{"wifi password", []string{"device", "wifi", "connect", "Casa", "password", "hunter2"}},
+		{"connection psk", []string{"connection", "add", "type", "wifi", "802-11-wireless-security.psk", "hunter2"}},
 		{"secretos vpn", []string{"connection", "modify", "vpn1", "vpn.secrets", "password=hunter2"}},
 	}
-	for _, c := range casos {
+	for _, c := range cases {
 		err := &NmcliError{
 			Args:     c.args,
 			ExitCode: 4,
@@ -25,16 +25,16 @@ func TestNmcliErrorNoFiltraSecretos(t *testing.T) {
 		}
 		msg := err.Error()
 		if strings.Contains(msg, "hunter2") {
-			t.Errorf("%s: FUGA de la contraseña en Error(): %q", c.desc, msg)
+			t.Errorf("%s: PASSWORD LEAK in Error(): %q", c.desc, msg)
 		}
 		if strings.Contains(msg, "device wifi connect") || strings.Contains(msg, "vpn.secrets") {
-			t.Errorf("%s: FUGA del comando completo en Error(): %q", c.desc, msg)
+			t.Errorf("%s: LEAK of the full command in Error(): %q", c.desc, msg)
 		}
 	}
 }
 
-func TestRedactArgsOcultaValoresSensibles(t *testing.T) {
-	casos := []struct {
+func TestRedactArgsHidesSensitiveValues(t *testing.T) {
+	cases := []struct {
 		args []string
 		want string
 	}{
@@ -61,34 +61,34 @@ func TestRedactArgsOcultaValoresSensibles(t *testing.T) {
 			"connection show Casa",
 		},
 	}
-	for _, c := range casos {
+	for _, c := range cases {
 		got := redactArgs(c.args)
 		if got != i18n.T(c.want) {
-			t.Errorf("redactArgs(%v) = %q, se esperaba %q", c.args, got, c.want)
+			t.Errorf("redactArgs(%v) = %q, expected %q", c.args, got, c.want)
 		}
 		if strings.Contains(got, "hunter2") || strings.Contains(got, "secreto") {
-			t.Errorf("redactArgs filtró el secreto: %q", got)
+			t.Errorf("redactArgs leaked the secret: %q", got)
 		}
 	}
 }
 
 func TestUserMessageTraduceLosErroresConocidos(t *testing.T) {
-	casos := []struct {
+	cases := []struct {
 		stderr string
 		want   string
 	}{
-		{"Error: Connection activation failed: Not authorized to control networking.", msgSinPermisos},
-		{"Error: Could not create polkit authentication agent.", msgSinPermisos},
-		{"Error: Secrets were required, but not provided.", msgPwdIncorrecta},
-		{"Error: 802-1x authentication failed.", msgPwdIncorrecta},
-		{"Error: No network with SSID 'X' found.", msgNoEncontrada},
-		{"Error: unknown connection 'foo'.", msgNoEncontrada},
-		{"Error: device is busy.", msgHardwareOcup},
-		{"Error: Connection 'x' is already active on device 'wlan0'.", msgYaActiva},
-		{"Error: Could not connect to NetworkManager.", msgSinNM},
+		{"Error: Connection activation failed: Not authorized to control networking.", msgNoPermission},
+		{"Error: Could not create polkit authentication agent.", msgNoPermission},
+		{"Error: Secrets were required, but not provided.", msgBadPassword},
+		{"Error: 802-1x authentication failed.", msgBadPassword},
+		{"Error: No network with SSID 'X' found.", msgNotFound},
+		{"Error: unknown connection 'foo'.", msgNotFound},
+		{"Error: device is busy.", msgHardwareBusy},
+		{"Error: Connection 'x' is already active on device 'wlan0'.", msgAlreadyActive},
+		{"Error: Could not connect to NetworkManager.", msgNoNM},
 		{"Error: timed out waiting for activation.", msgTimeout},
 	}
-	for _, c := range casos {
+	for _, c := range cases {
 		err := &NmcliError{Args: []string{"x"}, Stderr: c.stderr}
 		got := userMessage(err)
 		if got != i18n.T(c.want) {
@@ -96,7 +96,7 @@ func TestUserMessageTraduceLosErroresConocidos(t *testing.T) {
 		}
 
 		if strings.Contains(got, "Error:") {
-			t.Errorf("stderr %q: el mensaje conserva el prefijo en inglés: %q", c.stderr, got)
+			t.Errorf("stderr %q: the message keeps the English prefix: %q", c.stderr, got)
 		}
 	}
 }
@@ -108,10 +108,10 @@ func TestUserMessageTimeoutTienePrioridad(t *testing.T) {
 		Stderr:  "algo irrelevante",
 	}
 	if got := userMessage(err); got != i18n.T(msgTimeout) {
-		t.Errorf("userMessage() = %q, se esperaba el mensaje de timeout", got)
+		t.Errorf("userMessage() = %q, expected the timeout message", got)
 	}
 	if msg := err.Error(); strings.Contains(msg, "hunter2") {
-		t.Errorf("FUGA con timeout: %q", msg)
+		t.Errorf("LEAK with timeout: %q", msg)
 	}
 }
 
@@ -122,13 +122,13 @@ func TestUserMessageDesconocidoNoExponeArgumentos(t *testing.T) {
 	}
 	msg := userMessage(err)
 	if strings.Contains(msg, "hunter2") {
-		t.Errorf("FUGA en fallback: %q", msg)
+		t.Errorf("LEAK in fallback: %q", msg)
 	}
 	if !strings.Contains(msg, "unexpected") {
-		t.Errorf("se perdió el detalle útil: %q", msg)
+		t.Errorf("useful detail was lost: %q", msg)
 	}
 	if strings.HasPrefix(msg, "Error: ") {
-		t.Errorf("no se limpió el prefijo inglés: %q", msg)
+		t.Errorf("English prefix was not stripped: %q", msg)
 	}
 }
 
@@ -137,18 +137,18 @@ func TestSanitizeStderrRecorta(t *testing.T) {
 	got := sanitizeStderr(largo)
 
 	if n := len([]rune(got)); n != 160 {
-		t.Errorf("sanitizeStderr devolvió %d runas, se esperaban 160", n)
+		t.Errorf("sanitizeStderr returned %d runes, expected 160", n)
 	}
 	if !strings.HasSuffix(got, "…") {
-		t.Errorf("se esperaba elipsis, got %q", got)
+		t.Errorf("expected elipsis, got %q", got)
 	}
 
 	if got := sanitizeStderr("a  \n b\t\tc"); got != "a b c" {
-		t.Errorf("sanitizeStderr no colapsó espacios: %q", got)
+		t.Errorf("sanitizeStderr did not collapse spaces: %q", got)
 	}
 }
 
-func TestDebugConservaContexto(t *testing.T) {
+func TestDebugKeepsContext(t *testing.T) {
 	err := &NmcliError{
 		Args:     []string{"device", "wifi", "connect", "Casa", "password", "hunter2"},
 		ExitCode: 4,
@@ -156,11 +156,11 @@ func TestDebugConservaContexto(t *testing.T) {
 	}
 	d := err.Debug()
 	if strings.Contains(d, "hunter2") {
-		t.Errorf("Debug() filtró el secreto: %q", d)
+		t.Errorf("Debug() leaked the secret: %q", d)
 	}
 	for _, want := range []string{"nmcli", "connect", "Casa", "exit 4", "activation failed"} {
 		if !strings.Contains(d, want) {
-			t.Errorf("Debug() perdió %q: %q", want, d)
+			t.Errorf("Debug() lost %q: %q", want, d)
 		}
 	}
 }

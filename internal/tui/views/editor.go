@@ -100,9 +100,9 @@ func (m EditorModel) LoadCmd() tea.Cmd {
 func buildFields(connType string) []Field {
 	fields := []Field{
 		{
-			Label:   "Nombre",
+			Label:   i18n.T("Name"),
 			Setting: "connection.id",
-			Input:   newInput(i18n.T("Nombre de la conexión"), false),
+			Input:   newInput(i18n.T("Connection name"), false),
 		},
 	}
 
@@ -112,12 +112,12 @@ func buildFields(connType string) []Field {
 			Field{
 				Label:   "SSID",
 				Setting: "802-11-wireless.ssid",
-				Input:   newInput("SSID de la red", false),
+				Input:   newInput("SSID de la network", false),
 			},
 			Field{
-				Label:   i18n.T("Contraseña"),
+				Label:   i18n.T("Password"),
 				Setting: "802-11-wireless-security.psk",
-				Input:   newInput(i18n.T("Contraseña WiFi"), true),
+				Input:   newInput(i18n.T("Wi-Fi password"), true),
 			},
 		)
 	case "ethernet":
@@ -146,9 +146,9 @@ func buildFields(connType string) []Field {
 				Input:   newInput("Usuario VPN", false),
 			},
 			Field{
-				Label:   i18n.T("Contraseña"),
+				Label:   i18n.T("Password"),
 				Setting: "vpn.secrets",
-				Input:   newInput(i18n.T("Contraseña VPN"), true),
+				Input:   newInput(i18n.T("VPN password"), true),
 			},
 		)
 	case "wireguard":
@@ -172,9 +172,9 @@ func buildFields(connType string) []Field {
 				Input:   newInput("Usuario SSTP", false),
 			},
 			Field{
-				Label:   i18n.T("Contraseña"),
+				Label:   i18n.T("Password"),
 				Setting: "vpn.secrets",
-				Input:   newInput(i18n.T("Contraseña SSTP"), true),
+				Input:   newInput(i18n.T("SSTP password"), true),
 			},
 		)
 	}
@@ -183,7 +183,7 @@ func buildFields(connType string) []Field {
 		Field{
 			Label:   "IPv4 (manual)",
 			Setting: "ipv4.addresses",
-			Input:   newInput(i18n.T("IP/Máscara (ej: 192.168.1.100/24)"), false),
+			Input:   newInput(i18n.T("IP/Mask (e.g. 192.168.1.100/24)"), false),
 		},
 		Field{
 			Label:   "Gateway",
@@ -199,7 +199,7 @@ func buildFields(connType string) []Field {
 		Field{
 			Label:   "IPv6 (manual)",
 			Setting: "ipv6.addresses",
-			Input:   newInput(i18n.T("IPv6/Máscara (ej: 2001:db8::5/64)"), false),
+			Input:   newInput(i18n.T("IPv6/Mask (e.g. 2001:db8::5/64)"), false),
 		},
 		Field{
 			Label:   "IPv6 Gateway",
@@ -300,29 +300,18 @@ type editorSaveMsg struct {
 
 func saveConnection(name string, fields []Field) tea.Msg {
 
-	valores := make(map[string]string, len(fields))
+	values := make(map[string]string, len(fields))
 	for _, f := range fields {
-		valores[f.Setting] = f.Input.Value()
+		values[f.Setting] = f.Input.Value()
 	}
-
-	dependencias := []struct {
-		addrs  string
-		metodo string
-	}{
-		{"ipv4.addresses", "ipv4.method"},
-		{"ipv6.addresses", "ipv6.method"},
-	}
-
-	for _, d := range dependencias {
-		if valores[d.addrs] == "" {
-			continue
-		}
-		method := "manual"
-		if err := network.ModifyConnection(name, d.metodo, method); err != nil {
-			return editorSaveMsg{err: err}
+	settings := make([]string, 0, len(fields)*2+4)
+	for _, method := range []string{"ipv4.method", "ipv6.method"} {
+		addrs := strings.TrimSuffix(method, ".method") + ".addresses"
+		if values[addrs] != "" {
+			settings = append(settings, method, "manual")
 		}
 	}
-
+	var vpnData []string
 	for _, f := range fields {
 		val := f.Input.Value()
 		if val == "" {
@@ -330,14 +319,39 @@ func saveConnection(name string, fields []Field) tea.Msg {
 		}
 
 		setting := f.Setting
-		if setting == "vpn.secrets" {
+		switch {
+		case setting == "vpn.secrets":
 			val = "password=" + val
+		case setting == "vpn.data":
+			key := vpnDataKey(f.Label)
+			if key == "" {
+				continue
+			}
+			vpnData = append(vpnData, key+"="+val)
+			continue
 		}
-		if err := network.ModifyConnection(name, setting, val); err != nil {
+
+		settings = append(settings, setting, val)
+	}
+	if len(vpnData) > 0 {
+		settings = append(settings, "vpn.data", strings.Join(vpnData, ","))
+	}
+
+	if len(settings) > 0 {
+		if err := network.ModifyConnection(name, settings...); err != nil {
 			return editorSaveMsg{err: err}
 		}
 	}
 	return editorSaveMsg{}
+}
+func vpnDataKey(label string) string {
+	switch label {
+	case "Servidor":
+		return "remote"
+	case "Puerto":
+		return "port"
+	}
+	return ""
 }
 
 func (m EditorModel) Update(msg tea.Msg) (EditorModel, tea.Cmd) {
@@ -356,7 +370,7 @@ func (m EditorModel) Update(msg tea.Msg) (EditorModel, tea.Cmd) {
 	case editorSaveMsg:
 		if msg.err != nil {
 			m.state = editorError
-			m.toast = "Error al guardar: " + msgError(msg.err)
+			m.toast = "Error al saveItem: " + errorMessage(msg.err)
 			m.toastErr = msg.err
 		} else {
 			m.state = editorDone
@@ -432,7 +446,7 @@ func (m EditorModel) View() string {
 	if m.state == editorLoading {
 		return theme.CardStyle.Render(
 			theme.CardTitleStyle.Render(icons.String(icons.IconSaved)+" Cargando: "+m.connName) + "\n\n" +
-				m.spinner.View() + i18n.T(" Cargando configuración actual..."),
+				m.spinner.View() + i18n.T(" Loading current settings..."),
 		)
 	}
 
@@ -459,7 +473,7 @@ func (m EditorModel) View() string {
 	}
 
 	help := lipgloss.NewStyle().Foreground(theme.ColorSubtle).Render(
-		i18n.T("  Tab/↓: Siguiente  Shift+Tab/↑: Anterior  Enter en último campo: Guardar  Esc: Volver"),
+		i18n.T("  Tab/↓: Next  Shift+Tab/↑: Previous  Enter on last field: Save  Esc: Back"),
 	)
 
 	var toast string
@@ -484,7 +498,7 @@ func (m EditorModel) View() string {
 func (m EditorModel) Init() tea.Cmd { return nil }
 
 func (m EditorModel) IsDone() bool { return m.state == editorDone || m.state == editorError }
-func (m EditorModel) AceptaTexto() bool {
+func (m EditorModel) AcceptsText() bool {
 	if m.state != editorEditing || len(m.fields) == 0 {
 		return false
 	}

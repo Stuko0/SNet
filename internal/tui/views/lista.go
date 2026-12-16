@@ -1,72 +1,73 @@
 package views
 
 import (
+	"github.com/Stuko0/SNet/internal/i18n"
 	"sort"
 	"strings"
 
 	"github.com/charmbracelet/bubbles/textinput"
 )
 
-type ordenLista int
+type sortMode int
 
 const (
-	ordenNatural ordenLista = iota
-	ordenNombre
-	ordenTipo
-	ordenEstado
+	sortNatural sortMode = iota
+	sortName
+	sortType
+	sortStatus
 )
 
-func (o ordenLista) String() string {
+func (o sortMode) String() string {
 	switch o {
-	case ordenNombre:
-		return "nombre"
-	case ordenTipo:
-		return "tipo"
-	case ordenEstado:
-		return "estado"
+	case sortName:
+		return i18n.T("name")
+	case sortType:
+		return i18n.T("type")
+	case sortStatus:
+		return i18n.T("status")
 	default:
-		return "natural"
+		return i18n.T("natural")
 	}
 }
 
-func (o ordenLista) siguiente() ordenLista {
+func (o sortMode) next() sortMode {
 	return (o + 1) % 4
 }
 
-type filtroLista struct {
-	activo bool
+type listFilter struct {
+	active bool
 	input  textinput.Model
 }
 
-func nuevoFiltro(placeholder string) filtroLista {
+func newFilter(placeholder string) listFilter {
 	ti := textinput.New()
 	ti.Placeholder = placeholder
 	ti.CharLimit = 64
 	ti.Width = 30
-	return filtroLista{input: ti}
+	return listFilter{input: ti}
 }
 
-func (f *filtroLista) abrir() {
-	f.activo = true
+func (f *listFilter) open() {
+	f.active = true
 	f.input.Focus()
 }
 
-func (f *filtroLista) cerrar() {
-	f.activo = false
+func (f *listFilter) close() {
+	f.active = false
 	f.input.SetValue("")
 	f.input.Blur()
 }
 
-func (f filtroLista) Valor() string { return f.input.Value() }
+func (f listFilter) Value() string { return f.input.Value() }
 
-func (f filtroLista) consulta() string {
+func (f listFilter) query() string {
 	return strings.ToLower(strings.TrimSpace(f.input.Value()))
 }
 
-func (f filtroLista) vacio() bool { return f.consulta() == "" }
+func (f listFilter) isEmpty() bool { return f.query() == "" }
 
-func (f filtroLista) coincide(campos ...string) bool {
-	q := f.consulta()
+func (f listFilter) matches(campos ...string) bool {
+	q := f.query()
 	if q == "" {
 		return true
 	}
@@ -78,29 +79,52 @@ func (f filtroLista) coincide(campos ...string) bool {
 	return false
 }
 
-func filtrarYOrdenar[T any](
-	items []T,
-	f filtroLista,
-	orden ordenLista,
-	campos func(T) []string,
-	comparar func(a, b T, orden ordenLista) bool,
-) []T {
-	out := make([]T, 0, len(items))
-	for _, it := range items {
-		if f.coincide(campos(it)...) {
-			out = append(out, it)
-		}
-	}
-	if orden != ordenNatural && comparar != nil {
-		sort.SliceStable(out, func(i, j int) bool {
-			return comparar(out[i], out[j], orden)
-		})
-	}
-	return out
+type entryKey[T any] struct {
+	item   T
+	fields []string
 }
 
-func indicadorFiltro(f filtroLista, mostrados, total int) string {
-	if f.vacio() {
+func filterAndSort[T any](
+	items []T,
+	f listFilter,
+	sortMode sortMode,
+	campos func(T) []string,
+	comparar func(a, b T, sortMode sortMode) bool,
+) []T {
+	q := strings.ToLower(strings.TrimSpace(f.input.Value()))
+
+	out := make([]entryKey[T], 0, len(items))
+	for _, it := range items {
+		raw := campos(it)
+		norm := make([]string, len(raw))
+		match := q == ""
+		for i, c := range raw {
+			norm[i] = strings.ToLower(c)
+			if q != "" && !match && strings.Contains(norm[i], q) {
+				match = true
+			}
+		}
+		if q != "" && !match {
+			continue
+		}
+		out = append(out, entryKey[T]{item: it, fields: norm})
+	}
+
+	if sortMode != sortNatural && comparar != nil {
+		sort.SliceStable(out, func(i, j int) bool {
+			return comparar(out[i].item, out[j].item, sortMode)
+		})
+	}
+
+	result := make([]T, 0, len(out))
+	for _, e := range out {
+		result = append(result, e.item)
+	}
+	return result
+}
+
+func filterIndicator(f listFilter, mostrados, total int) string {
+	if f.isEmpty() {
 		return ""
 	}
 	return " · " + itoa(mostrados) + "/" + itoa(total) + " coinciden"

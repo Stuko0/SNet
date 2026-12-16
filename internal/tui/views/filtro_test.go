@@ -1,6 +1,7 @@
 package views
 
 import (
+	"fmt"
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -26,100 +27,100 @@ func savedListo() SavedModel {
 	return m.rebuildTable()
 }
 
-func escribir(m SavedModel, texto string) SavedModel {
-	for _, r := range texto {
+func typeText(m SavedModel, text string) SavedModel {
+	for _, r := range text {
 		m, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
 	}
 	return m
 }
 
-func TestFiltroSeAbreConSlash(t *testing.T) {
+func TestFilterOpensWithSlash(t *testing.T) {
 	m := savedListo()
-	if m.filtro.activo {
-		t.Fatal("el buscador no debería estar abierto al inicio")
+	if m.filter.active {
+		t.Fatal("el buscador no should estar abierto al start")
 	}
 	m, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'/'}})
-	if !m.filtro.activo {
-		t.Error("'/' debería abrir el buscador")
+	if !m.filter.active {
+		t.Error("'/' should openItem el buscador")
 	}
 }
 
-func TestFiltroReduceLasFilas(t *testing.T) {
+func TestFilterReducesRows(t *testing.T) {
 	m := savedListo()
-	total := m.conexionesVisibles()
+	total := m.visibleConnections()
 	if total != 4 {
-		t.Fatalf("sin filtro deberían verse 4, se ven %d", total)
+		t.Fatalf("without filter there should be 4, shown %d", total)
 	}
 
 	m, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'/'}})
-	m = escribir(m, "wifi")
+	m = typeText(m, "wifi")
 
-	if got := m.conexionesVisibles(); got != 2 {
-		t.Errorf("con 'wifi' se esperaban 2 coincidencias, hay %d (%v)", got, m.keyByRow)
+	if got := m.visibleConnections(); got != 2 {
+		t.Errorf("con 'wifi' expected 2 matches, got %d (%v)", got, m.keyByRow)
 	}
 	for _, n := range m.keyByRow {
 		if n != "Zeta" && n != "Beta:5G" {
-			t.Errorf("aparece %q, que no debería coincidir con 'wifi'", n)
+			t.Errorf("%q appears, which should not match 'wifi'", n)
 		}
 	}
 }
 
-func TestFiltroEsInsensibleAMayusculas(t *testing.T) {
+func TestFilterIsCaseInsensitive(t *testing.T) {
 	m := savedListo()
 	m, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'/'}})
-	m = escribir(m, "ALFA")
-	if got := m.conexionesVisibles(); got != 1 {
-		t.Errorf("'ALFA' debería matchear 'alfa', hay %d", got)
+	m = typeText(m, "ALFA")
+	if got := m.visibleConnections(); got != 1 {
+		t.Errorf("'ALFA' should matchear 'alfa', there are %d", got)
 	}
 	if len(m.keyByRow) > 0 && m.keyByRow[0] != "alfa" {
-		t.Errorf("coincidencia = %q, se esperaba alfa", m.keyByRow[0])
+		t.Errorf("coincidencia = %q, expected alfa", m.keyByRow[0])
 	}
 }
 
-func TestFiltroMatcheaPorDispositivo(t *testing.T) {
+func TestFilterMatchesByDevice(t *testing.T) {
 	m := savedListo()
 	m, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'/'}})
-	m = escribir(m, "enp0s3")
-	if got := m.conexionesVisibles(); got != 1 {
-		t.Errorf("'enp0s3' debería matchear 1, hay %d", got)
+	m = typeText(m, "enp0s3")
+	if got := m.visibleConnections(); got != 1 {
+		t.Errorf("'enp0s3' should matchear 1, there are %d", got)
 	}
 }
 
-func TestFiltroConDosPuntosNoRompe(t *testing.T) {
+func TestFilterWithColonDoesNotBreak(t *testing.T) {
 	m := savedListo()
 	m, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'/'}})
-	m = escribir(m, "beta:5g")
-	if got := m.conexionesVisibles(); got != 1 {
-		t.Fatalf("'beta:5g' debería matchear 1, hay %d (%v)", got, m.keyByRow)
+	m = typeText(m, "beta:5g")
+	if got := m.visibleConnections(); got != 1 {
+		t.Fatalf("'beta:5g' should matchear 1, there are %d (%v)", got, m.keyByRow)
 	}
 	if m.keyByRow[0] != "Beta:5G" {
-		t.Errorf("coincidencia = %q, se esperaba Beta:5G", m.keyByRow[0])
+		t.Errorf("coincidencia = %q, expected Beta:5G", m.keyByRow[0])
 	}
 }
 
-func TestFiltroEnterConservaEscLimpia(t *testing.T) {
+func TestFilterEnterKeepsEscClears(t *testing.T) {
 	m := savedListo()
 	m, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'/'}})
-	m = escribir(m, "wifi")
+	m = typeText(m, "wifi")
 
 	m, _ = m.Update(tea.KeyMsg{Type: tea.KeyEnter})
-	if m.filtro.activo {
-		t.Error("Enter debería cerrar el input")
+	if m.filter.active {
+		t.Error("Enter should closeItem el input")
 	}
-	if got := m.conexionesVisibles(); got != 2 {
-		t.Errorf("Enter debería conservar el filtro (2), hay %d", got)
+	if got := m.visibleConnections(); got != 2 {
+		t.Errorf("Enter should keep the filter (2), there are %d", got)
 	}
 
 	m, _ = m.Update(tea.KeyMsg{Type: tea.KeyEsc})
-	if m.filtro.activo {
-		t.Error("Esc debería cerrar el input")
+	if m.filter.active {
+		t.Error("Esc should closeItem el input")
 	}
-	if got := m.conexionesVisibles(); got != 4 {
-		t.Errorf("Esc debería limpiar el filtro (4), hay %d", got)
+	if got := m.visibleConnections(); got != 4 {
+		t.Errorf("Esc should clear the filter (4), there are %d", got)
 	}
 }
 
-func TestFiltroAtrapaTeclasDeAtajo(t *testing.T) {
+func TestFilterCapturesShortcutKeys(t *testing.T) {
 	m := savedListo()
 	m, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'/'}})
 
@@ -128,114 +129,114 @@ func TestFiltroAtrapaTeclasDeAtajo(t *testing.T) {
 	}
 
 	if m.state != savedIdle {
-		t.Errorf("estado = %v; 'd' abrió el diálogo de borrado en vez de escribir", m.state)
+		t.Errorf("state = %v; 'd' opened the delete dialog instead of typing", m.state)
 	}
-	if got := m.filtro.input.Value(); got != "der" {
-		t.Errorf("el input tiene %q, se esperaba escribir 'der'", got)
+	if got := m.filter.input.Value(); got != "der" {
+		t.Errorf("input has %q, expected 'der'", got)
 	}
 }
 
-func TestOrdenCiclaYOrdenaPorNombre(t *testing.T) {
+func TestSortCyclesAndSortsByName(t *testing.T) {
 	m := savedListo()
 
 	if m.keyByRow[0] != "Zeta" {
-		t.Errorf("orden natural debería empezar en Zeta, empieza en %q", m.keyByRow[0])
+		t.Errorf("natural sort should start with Zeta, starts with %q", m.keyByRow[0])
 	}
 
 	m, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'s'}})
-	if m.orden != ordenNombre {
-		t.Fatalf("'s' debería pasar a ordenNombre, está en %v", m.orden)
+	if m.sortMode != sortName {
+		t.Fatalf("'s' should move to ordenNombre, current value is %v", m.sortMode)
 	}
 
 	esperado := []string{"alfa", "Beta:5G", "tailscale0", "Zeta"}
 	for i, want := range esperado {
 		if i < len(m.keyByRow) && m.keyByRow[i] != want {
-			t.Errorf("ordenNombre[%d] = %q, se esperaba %q", i, m.keyByRow[i], want)
+			t.Errorf("ordenNombre[%d] = %q, expected %q", i, m.keyByRow[i], want)
 		}
 	}
 }
 
-func TestOrdenEstadoPoneActivasPrimero(t *testing.T) {
+func TestSortStatusPutsActiveFirst(t *testing.T) {
 	m := savedListo()
 
 	for i := 0; i < 3; i++ {
 		m, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'s'}})
 	}
-	if m.orden != ordenEstado {
-		t.Fatalf("orden = %v, se esperaba ordenEstado", m.orden)
+	if m.sortMode != sortStatus {
+		t.Fatalf("sort = %v, expected sortStatus", m.sortMode)
 	}
 	if len(m.keyByRow) == 0 || m.keyByRow[0] != "Beta:5G" {
-		t.Errorf("la activa (Beta:5G) debería ir primero, lista: %v", m.keyByRow)
+		t.Errorf("the active one (Beta:5G) should come first, list: %v", m.keyByRow)
 	}
 }
 
-func TestOrdenCiclaCompleto(t *testing.T) {
+func TestSortCyclesFull(t *testing.T) {
 	m := savedListo()
 	for i := 0; i < 4; i++ {
 		m, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'s'}})
 	}
-	if m.orden != ordenNatural {
-		t.Errorf("tras 4 cambios debería volver a natural, está en %v", m.orden)
+	if m.sortMode != sortNatural {
+		t.Errorf("after 4 changes it should return to natural, current value is %v", m.sortMode)
 	}
 }
 
-func TestRefrescoConservaElFiltro(t *testing.T) {
+func TestRefreshPreservesFilter(t *testing.T) {
 	m := savedListo()
 	m, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'/'}})
-	m = escribir(m, "wifi")
+	m = typeText(m, "wifi")
 	m, _ = m.Update(tea.KeyMsg{Type: tea.KeyEnter})
 
 	m, _ = m.Update(connListMsg{conns: connsDePrueba()})
 
-	if got := m.conexionesVisibles(); got != 2 {
-		t.Errorf("el refresco perdió el filtro: hay %d, se esperaban 2", got)
+	if got := m.visibleConnections(); got != 2 {
+		t.Errorf("refresh lost the filter: there are %d, expected 2", got)
 	}
 }
 
-func TestFiltroSinCoincidenciasSeDistingueDeListaVacia(t *testing.T) {
+func TestFilterNoMatchesDiffersFromEmptyList(t *testing.T) {
 	m := savedListo()
 	m, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'/'}})
-	m = escribir(m, "zzzz-no-existe")
+	m = typeText(m, "zzzz-nonexistent")
 
-	if got := m.conexionesVisibles(); got != 0 {
-		t.Fatalf("se esperaban 0 coincidencias, hay %d", got)
+	if got := m.visibleConnections(); got != 0 {
+		t.Fatalf("expected 0 coincidencias, there are %d", got)
 	}
 	v := m.View()
-	if !contiene(v, i18n.T("Ninguna conexión coincide con la búsqueda")) {
-		t.Error("debería avisar que el filtro no matchea, no que no hay conexiones")
+	if !contains(v, i18n.T("No connections match the search")) {
+		t.Error("should warn that the filter does not match, not that there are no connections")
 	}
-	if contiene(v, "No hay conexiones guardadas") {
-		t.Error("no debería decir que no hay conexiones si las hay, sólo filtradas")
+	if contains(v, "No saved connections") {
+		t.Error("should not say there are no connections when there are some, only filtered")
 	}
 }
 
-func TestIndicadorNoSePegaAlConteo(t *testing.T) {
+func TestIndicatorDoesNotStickToCount(t *testing.T) {
 	m := savedListo()
-	m.orden = ordenTipo
+	m.sortMode = sortType
 
 	v := m.View()
-	if contiene(v, "conexionesorden") {
-		t.Error("el orden quedó pegado al conteo sin separador")
+	if contains(v, "connectionsorden") {
+		t.Error("sort indicator stuck to the count without a separator")
 	}
-	if !contiene(v, "conexiones · orden: tipo") {
-		t.Errorf("se esperaba 'conexiones · orden: tipo' en la vista")
+	if !contains(v, fmt.Sprintf("  %d connections · sort: %s", 4, i18n.T("type"))) {
+		t.Errorf("expected sort indicator in the view")
 	}
 }
 
-func TestIndicadorOrdenSoloSiNoEsNatural(t *testing.T) {
+func TestSortIndicatorOnlyWhenNotNatural(t *testing.T) {
 	m := savedListo()
-	if v := m.View(); contiene(v, "orden:") {
-		t.Error("con orden natural no debería mostrarse el criterio")
+	if v := m.View(); contains(v, "sort:") {
+		t.Error("with natural sort the criterion should not be shown")
 	}
 }
 
-func TestGetSelectedNameUsaLaFilaFiltrada(t *testing.T) {
+func TestGetSelectedNameUsesFilteredRow(t *testing.T) {
 	m := savedListo()
 	m, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'/'}})
-	m = escribir(m, "tailscale")
+	m = typeText(m, "tailscale")
 	m, _ = m.Update(tea.KeyMsg{Type: tea.KeyEnter})
 
 	if got := m.getSelectedName(); got != "tailscale0" {
-		t.Errorf("getSelectedName() = %q, se esperaba tailscale0", got)
+		t.Errorf("getSelectedName() = %q, expected tailscale0", got)
 	}
 }

@@ -42,8 +42,8 @@ type SavedModel struct {
 	pwdMsg    string
 	pwdMsgErr bool
 
-	filtro filtroLista
-	orden  ordenLista
+	filter   listFilter
+	sortMode sortMode
 }
 
 func NewSaved() SavedModel {
@@ -53,7 +53,7 @@ func NewSaved() SavedModel {
 	return SavedModel{
 		state:   savedLoading,
 		spinner: s,
-		filtro:  nuevoFiltro(i18n.T("Buscar conexión...")),
+		filter:  newFilter(i18n.T("Search connection...")),
 	}
 }
 
@@ -91,7 +91,7 @@ func deleteConnection(name string) tea.Msg {
 func fetchPassword(name string) tea.Msg {
 	pwd, err := network.GetConnectionPassword(name)
 	if err != nil || pwd == "" {
-		return connActionMsg{action: "password", name: name, err: fmt.Errorf("%s", i18n.T("sin contraseña o no es WiFi"))}
+		return connActionMsg{action: "password", name: name, err: fmt.Errorf("%s", i18n.T("no password or not Wi-Fi"))}
 	}
 	return connActionMsg{action: "password", name: name, pwd: pwd, err: nil}
 }
@@ -103,7 +103,7 @@ func (m SavedModel) Update(msg tea.Msg) (SavedModel, tea.Cmd) {
 		m.state = savedIdle
 		if msg.err != nil {
 			m.err = msg.err
-			m.toast = msgError(msg.err)
+			m.toast = errorMessage(msg.err)
 			m.state = savedError
 			break
 		}
@@ -118,7 +118,7 @@ func (m SavedModel) Update(msg tea.Msg) (SavedModel, tea.Cmd) {
 		case "connect":
 			m.state = savedDone
 			if msg.err != nil {
-				m.toast = fmt.Sprintf("Error al conectar %s: %s", msg.name, msgError(msg.err))
+				m.toast = fmt.Sprintf(i18n.T("Error connecting to %s: %s"), msg.name, errorMessage(msg.err))
 				m.toastErr = msg.err
 			} else {
 				m.toast = icons.String(icons.IconCheck) + fmt.Sprintf(" Conectado a %s", msg.name)
@@ -129,7 +129,7 @@ func (m SavedModel) Update(msg tea.Msg) (SavedModel, tea.Cmd) {
 		case "delete":
 			m.state = savedDone
 			if msg.err != nil {
-				m.toast = fmt.Sprintf("Error al eliminar %s: %s", msg.name, msgError(msg.err))
+				m.toast = fmt.Sprintf("Error al deleteItem %s: %s", msg.name, errorMessage(msg.err))
 				m.toastErr = msg.err
 			} else {
 				m.toast = icons.String(icons.IconCheck) + fmt.Sprintf(" Eliminada: %s", msg.name)
@@ -140,7 +140,7 @@ func (m SavedModel) Update(msg tea.Msg) (SavedModel, tea.Cmd) {
 		case "password":
 			m.state = savedShowingPwd
 			if msg.err != nil {
-				m.toast = msgError(msg.err)
+				m.toast = errorMessage(msg.err)
 				m.toastErr = msg.err
 				m.password = ""
 				return m, nil
@@ -180,11 +180,11 @@ func (m SavedModel) Update(msg tea.Msg) (SavedModel, tea.Cmd) {
 			case "c":
 
 				if m.password != "" {
-					if err := clipboardCopy(m.password); err != nil {
-						m.pwdMsg = icons.String(icons.IconClose) + " No se pudo copiar: " + err.Error()
+					if err := clipboardCopyText(m.password); err != nil {
+						m.pwdMsg = icons.String(icons.IconClose) + i18n.T(" Could not copy: ") + err.Error()
 						m.pwdMsgErr = true
 					} else {
-						m.pwdMsg = icons.String(icons.IconCheck) + i18n.T(" Contraseña copiada al portapapeles")
+						m.pwdMsg = icons.String(icons.IconCheck) + i18n.T(" Password copied to clipboard")
 						m.pwdMsgErr = false
 					}
 				}
@@ -199,18 +199,18 @@ func (m SavedModel) Update(msg tea.Msg) (SavedModel, tea.Cmd) {
 	return m, nil
 }
 
-func (m SavedModel) handleFiltroKey(msg tea.KeyMsg) (SavedModel, tea.Cmd) {
+func (m SavedModel) handleFilterKey(msg tea.KeyMsg) (SavedModel, tea.Cmd) {
 	switch msg.String() {
 	case "enter":
 
-		m.filtro.activo = false
-		m.filtro.input.Blur()
+		m.filter.active = false
+		m.filter.input.Blur()
 		m = m.rebuildTable()
 		return m, nil
 
 	case "esc":
 
-		m.filtro.cerrar()
+		m.filter.close()
 		m = m.rebuildTable()
 		return m, nil
 
@@ -227,10 +227,10 @@ func (m SavedModel) handleFiltroKey(msg tea.KeyMsg) (SavedModel, tea.Cmd) {
 
 	default:
 
-		antes := m.filtro.consulta()
+		before := m.filter.query()
 		var cmd tea.Cmd
-		m.filtro.input, cmd = m.filtro.input.Update(msg)
-		if m.filtro.consulta() != antes {
+		m.filter.input, cmd = m.filter.input.Update(msg)
+		if m.filter.query() != before {
 			m = m.rebuildTable()
 		}
 		return m, cmd
@@ -255,19 +255,19 @@ func (m SavedModel) handleDeleteConfirm(msg tea.KeyMsg) (SavedModel, tea.Cmd) {
 
 func (m SavedModel) handleIdleKey(msg tea.KeyMsg) (SavedModel, tea.Cmd) {
 
-	if m.filtro.activo {
-		return m.handleFiltroKey(msg)
+	if m.filter.active {
+		return m.handleFilterKey(msg)
 	}
 
 	sel := m.getSelectedName()
 
 	switch msg.String() {
 	case "/":
-		m.filtro.abrir()
+		m.filter.open()
 		return m, nil
 
 	case "s":
-		m.orden = m.orden.siguiente()
+		m.sortMode = m.sortMode.next()
 		m = m.rebuildTable()
 		return m, nil
 	case "enter":
@@ -319,8 +319,8 @@ func (m SavedModel) handleIdleKey(msg tea.KeyMsg) (SavedModel, tea.Cmd) {
 
 	case "esc":
 
-		if !m.filtro.vacio() {
-			m.filtro.cerrar()
+		if !m.filter.isEmpty() {
+			m.filter.close()
 			m = m.rebuildTable()
 		}
 		return m, nil
@@ -341,27 +341,27 @@ func (m SavedModel) getSelectedName() string {
 }
 
 func (m SavedModel) rebuildTable() SavedModel {
-	visibles := filtrarYOrdenar(
+	visible := filterAndSort(
 		m.conns,
-		m.filtro,
-		m.orden,
+		m.filter,
+		m.sortMode,
 		func(c network.Connection) []string { return []string{c.Name, c.Type, c.Device} },
-		compararConexiones,
+		compareConnections,
 	)
-	m.table, m.keyByRow = buildConnTable(visibles)
+	m.table, m.keyByRow = buildConnTable(visible)
 	return m
 }
 
-func compararConexiones(a, b network.Connection, orden ordenLista) bool {
-	switch orden {
-	case ordenNombre:
+func compareConnections(a, b network.Connection, sortMode sortMode) bool {
+	switch sortMode {
+	case sortName:
 		return strings.ToLower(a.Name) < strings.ToLower(b.Name)
-	case ordenTipo:
+	case sortType:
 		if a.Type != b.Type {
 			return a.Type < b.Type
 		}
 		return strings.ToLower(a.Name) < strings.ToLower(b.Name)
-	case ordenEstado:
+	case sortStatus:
 
 		if a.Active != b.Active {
 			return a.Active
@@ -371,7 +371,7 @@ func compararConexiones(a, b network.Connection, orden ordenLista) bool {
 	return false
 }
 
-func (m SavedModel) conexionesVisibles() int { return len(m.keyByRow) }
+func (m SavedModel) visibleConnections() int { return len(m.keyByRow) }
 
 func (m SavedModel) getSelectedType() string {
 	selName := m.getSelectedName()
@@ -406,27 +406,27 @@ func savedCard(contenido string) string {
 		Render(contenido)
 }
 
-func (m SavedModel) FiltroValor() string { return m.filtro.Valor() }
+func (m SavedModel) FilterValue() string { return m.filter.Value() }
 
-func (m *SavedModel) SetEstadoIdle() { m.state = savedIdle }
+func (m *SavedModel) SetStateIdle() { m.state = savedIdle }
 
-func (m SavedModel) AceptaTexto() bool {
-	return m.state == savedIdle && m.filtro.activo && m.filtro.input.Focused()
+func (m SavedModel) AcceptsText() bool {
+	return m.state == savedIdle && m.filter.active && m.filter.input.Focused()
 }
 
 func (m SavedModel) View() string {
 
 	if m.state == savedLoading {
-		label := "Cargando conexiones..."
+		label := "Cargando connections..."
 		return savedCard(
-			theme.CardTitleStyle.Render(icons.String(icons.IconSaved)+" Conexiones Guardadas") + "\n\n" +
+			theme.CardTitleStyle.Render(icons.String(icons.IconSaved)+i18n.T(" Saved Connections")) + "\n\n" +
 				m.spinner.View() + " " + label,
 		)
 	}
 
 	if m.state == savedConnecting {
 		return savedCard(
-			theme.CardTitleStyle.Render(icons.String(icons.IconSaved)+" Conexiones Guardadas") + "\n\n" +
+			theme.CardTitleStyle.Render(icons.String(icons.IconSaved)+i18n.T(" Saved Connections")) + "\n\n" +
 				m.spinner.View() + " Conectando a " + m.getSelectedName() + "...",
 		)
 	}
@@ -460,23 +460,23 @@ const (
 )
 
 func (m SavedModel) renderPasswordBox() string {
-	nombre := m.getSelectedName()
-	if len([]rune(nombre)) > pwdBoxWidth-6 {
-		nombre = cortarPorAnchoPlano(nombre, pwdBoxWidth-6)
+	name := m.getSelectedName()
+	if len([]rune(name)) > pwdBoxWidth-6 {
+		name = truncatePlainToWidth(name, pwdBoxWidth-6)
 	}
 
 	header := lipgloss.NewStyle().Foreground(theme.ColorPrimary).Bold(true).
-		Render(icons.String(icons.IconKey) + i18n.T(" Contraseña de ") + nombre)
+		Render(icons.String(icons.IconKey) + i18n.T(" Password for ") + name)
 
 	var body string
 	if m.password == "" {
-		body = theme.WarningStyle.Render(i18n.T("Sin contraseña guardada para esta conexión"))
+		body = theme.WarningStyle.Render(i18n.T("No saved password for this connection"))
 	} else {
 
-		body = theme.ValueStyle.Render(wrapTexto(m.password, pwdBoxWidth-10))
+		body = theme.ValueStyle.Render(wrapText(m.password, pwdBoxWidth-10))
 	}
 
-	hint := theme.OutputHintStyle.Render(i18n.T("  p: Ver contraseña   c: Copiar   Esc: Cerrar"))
+	hint := theme.OutputHintStyle.Render(i18n.T("  p: View password   c: Copy   Esc: Close"))
 	if m.pwdMsg != "" {
 		estilo := theme.SuccessStyle
 		if m.pwdMsgErr {
@@ -502,74 +502,74 @@ func (m SavedModel) renderPasswordBox() string {
 }
 
 func (m SavedModel) renderTableView() string {
-	title := theme.CardTitleStyle.Render(icons.String(icons.IconSaved) + " Conexiones Guardadas")
+	title := theme.CardTitleStyle.Render(icons.String(icons.IconSaved) + i18n.T(" Saved Connections"))
 
-	stats := fmt.Sprintf("  %d conexiones", len(m.conns))
-	if !m.filtro.vacio() {
-		stats += fmt.Sprintf(" · %d de %d", m.conexionesVisibles(), len(m.conns))
+	stats := fmt.Sprintf("  %d connections", len(m.conns))
+	if !m.filter.isEmpty() {
+		stats += fmt.Sprintf(i18n.T(" · %d of %d"), m.visibleConnections(), len(m.conns))
 	}
 
-	if ind := indicadorOrden(m.orden); ind != "" {
+	if ind := sortIndicator(m.sortMode); ind != "" {
 		stats += " · " + ind
 	}
 	stats += "    "
 
-	var buscador string
-	if m.filtro.activo {
-		buscador = "\n  " + theme.CardTitleStyle.Render("Buscar: ") + m.filtro.input.View()
+	var searchBox string
+	if m.filter.active {
+		searchBox = "\n  " + theme.CardTitleStyle.Render("Search: ") + m.filter.input.View()
 	}
 
 	var body string
 	if len(m.conns) == 0 {
 
 		mensaje := lipgloss.NewStyle().Foreground(theme.ColorText).
-			Render("No hay conexiones guardadas") + "\n" +
-			theme.OutputHintStyle.Render("Presiona 'r' para refrescar")
+			Render(i18n.T("No saved connections")) + "\n" +
+			theme.OutputHintStyle.Render(i18n.T("Press 'r' to refresh"))
 		body = "\n" + theme.TableStyle.Render(
 			lipgloss.Place(savedTableWidth, 3, lipgloss.Center, lipgloss.Center, mensaje))
-	} else if m.conexionesVisibles() == 0 {
+	} else if m.visibleConnections() == 0 {
 
 		mensaje := lipgloss.NewStyle().Foreground(theme.ColorWarning).
-			Render(i18n.T("Ninguna conexión coincide con la búsqueda")) + "\n" +
-			theme.OutputHintStyle.Render("Esc para limpiar el filtro")
+			Render(i18n.T("No connections match the search")) + "\n" +
+			theme.OutputHintStyle.Render(i18n.T("Esc to clear the filter"))
 		body = "\n" + theme.TableStyle.Render(
 			lipgloss.Place(savedTableWidth, 3, lipgloss.Center, lipgloss.Center, mensaje))
 	} else {
 		body = "\n" + theme.TableStyle.Render(m.table.View())
 	}
 
-	helpText := i18n.T("  ↑/↓: Navegar  Enter: Conectar  /: Buscar  s: Ordenar  e: Editar  d: Eliminar  p: Contraseña  r: Refrescar")
-	if m.filtro.activo {
-		helpText = i18n.T("  Escribí para filtrar   Enter: Mantener filtro   Esc: Limpiar   ↑/↓: Navegar")
+	helpText := i18n.T("  ↑/↓: Navigate  Enter: Connect  /: Search  s: Sort  e: Edit  d: Delete  p: Password  r: Refresh")
+	if m.filter.active {
+		helpText = i18n.T("  Type to filter   Enter: Keep filter   Esc: Clear   ↑/↓: Navigate")
 	}
 	if m.state == savedShowingPwd {
-		helpText = i18n.T("  ↑/↓: Navegar  p: Ver contraseña  c: Copiar  Esc: Cerrar el panel")
+		helpText = i18n.T("  ↑/↓: Navigate  p: View password  c: Copy  Esc: Close panel")
 	}
 	if m.state == savedConfirmDelete {
-		helpText = "  Enter/y: Confirmar  Esc/n: Cancelar"
+		helpText = "  Enter/y: Confirmar  Esc/n: Cancel"
 	}
 
-	help := theme.OutputHintStyle.Render(wrapTexto(helpText, savedCardWidth-6))
+	help := theme.OutputHintStyle.Render(wrapText(helpText, savedCardWidth-6))
 
 	return savedCard(
-		title + buscador + "\n" +
+		title + searchBox + "\n" +
 			stats + "\n" +
 			body + "\n" +
 			help,
 	)
 }
 
-func indicadorOrden(o ordenLista) string {
-	if o == ordenNatural {
+func sortIndicator(o sortMode) string {
+	if o == sortNatural {
 		return ""
 	}
-	return "orden: " + o.String()
+	return "sort: " + o.String()
 }
 
 func (m SavedModel) renderDeleteConfirm() string {
 	sel := m.getSelectedName()
 	if len([]rune(sel)) > 40 {
-		sel = cortarPorAnchoPlano(sel, 40)
+		sel = truncatePlainToWidth(sel, 40)
 	}
 	confirmBox := lipgloss.NewStyle().
 		Border(lipgloss.RoundedBorder()).
@@ -578,11 +578,11 @@ func (m SavedModel) renderDeleteConfirm() string {
 		Width(50).
 		Render(
 			lipgloss.JoinVertical(lipgloss.Center,
-				lipgloss.NewStyle().Foreground(theme.ColorDanger).Bold(true).Render(icons.String(icons.IconTrash)+i18n.T(" Eliminar conexión")),
+				lipgloss.NewStyle().Foreground(theme.ColorDanger).Bold(true).Render(icons.String(icons.IconTrash)+i18n.T("Delete connection")),
 				"",
-				theme.ValueStyle.Render(i18n.T("¿Eliminar \"")+sel+i18n.T("\" de forma permanente?")),
+				theme.ValueStyle.Render(i18n.T("Delete \\\"")+sel+i18n.T("\\\" permanently?")),
 				"",
-				theme.OutputHintStyle.Render("  Enter/y: Confirmar  Esc/n: Cancelar"),
+				theme.OutputHintStyle.Render("  Enter/y: Confirmar  Esc/n: Cancel"),
 			),
 		)
 
@@ -609,9 +609,9 @@ func (m SavedModel) renderToast() string {
 func buildConnTable(conns []network.Connection) (table.Model, []string) {
 
 	columns := []table.Column{
-		{Title: "Nombre", Width: 26},
-		{Title: "Tipo", Width: 9},
-		{Title: "Dispositivo", Width: 13},
+		{Title: i18n.T("Name"), Width: 26},
+		{Title: i18n.T("Type"), Width: 9},
+		{Title: i18n.T("Device"), Width: 13},
 		{Title: "Auto", Width: 5},
 		{Title: "", Width: 5},
 	}
@@ -647,9 +647,9 @@ func buildConnTable(conns []network.Connection) (table.Model, []string) {
 			auto = icons.String(icons.IconClose)
 		}
 		rows = append(rows, table.Row{
-			cortarPorAnchoPlano(c.Name, 26),
+			truncatePlainToWidth(c.Name, 26),
 			connTypeIcon(c.Type),
-			cortarPorAnchoPlano(c.Device, 13),
+			truncatePlainToWidth(c.Device, 13),
 			auto,
 			status,
 		})

@@ -15,7 +15,7 @@ func (c *NmcliClient) GetConnectionPassword(name string) (string, error) {
 	if len(parts) == 2 {
 		return parts[1], nil
 	}
-	return "", fmt.Errorf("no se encontró contraseña para %s", name)
+	return "", fmt.Errorf("no password found for %s", name)
 }
 
 func (c *NmcliClient) GetConnectionSettings(name string, settings ...string) (map[string]string, error) {
@@ -34,8 +34,9 @@ func (c *NmcliClient) GetConnectionSettings(name string, settings ...string) (ma
 	return result, nil
 }
 
-func (c *NmcliClient) ModifyConnection(name, setting, value string) error {
-	_, err := runCmd("connection", "modify", name, setting, value)
+func (c *NmcliClient) ModifyConnection(name string, settings ...string) error {
+	args := append([]string{"connection", "modify", name}, settings...)
+	_, err := runCmd(args...)
 	return err
 }
 

@@ -57,8 +57,8 @@ type wifiRadioMsg struct {
 }
 
 type dashboardActionMsg struct {
-	accion string
-	nombre string
+	action string
+	name   string
 	err    error
 }
 
@@ -73,16 +73,16 @@ func fetchWiFiRadio() tea.Msg {
 
 func disconnectDevice(device string) tea.Msg {
 	err := network.Disconnect(device)
-	return dashboardActionMsg{accion: "disconnect", nombre: device, err: err}
+	return dashboardActionMsg{action: "disconnect", name: device, err: err}
 }
 
 func toggleWiFiRadio(habilitar bool) tea.Msg {
 	err := network.RadioToggleWiFi(habilitar)
-	accion := "radio-off"
+	action := "radio-off"
 	if habilitar {
-		accion = "radio-on"
+		action = "radio-on"
 	}
-	return dashboardActionMsg{accion: accion, err: err}
+	return dashboardActionMsg{action: action, err: err}
 }
 
 type RefreshMsg struct{}
@@ -111,21 +111,21 @@ func (m DashboardModel) Update(msg tea.Msg) (DashboardModel, tea.Cmd) {
 	case dashboardActionMsg:
 		m.busy = false
 		if msg.err != nil {
-			m.toast = msgError(msg.err)
+			m.toast = errorMessage(msg.err)
 			m.toastErr = msg.err
 			return m, nil
 		}
 		m.toastErr = nil
-		switch msg.accion {
+		switch msg.action {
 		case "disconnect":
-			m.toast = "Desconectado de " + msg.nombre
+			m.toast = i18n.T("Disconnected from ") + msg.name
 
 			m.loading = true
 			return m, fetchState
 		case "radio-on":
-			m.toast = "Wi-Fi activado"
+			m.toast = i18n.T("Wi-Fi enabled")
 		case "radio-off":
-			m.toast = "Wi-Fi desactivado"
+			m.toast = i18n.T("Wi-Fi disabled")
 		}
 		return m, tea.Batch(fetchState, fetchWiFiRadio)
 
@@ -156,10 +156,10 @@ func (m DashboardModel) handleKey(msg tea.KeyMsg) (DashboardModel, tea.Cmd) {
 	switch msg.String() {
 	case "x":
 
-		device := m.dispositivoDesconectable()
+		device := m.disconnectableDevice()
 		if device == "" {
-			m.toast = i18n.T("No hay una conexión activa para desconectar")
-			m.toastErr = fmt.Errorf("%s", i18n.T("sin conexión activa"))
+			m.toast = i18n.T("No active connection to disconnect")
+			m.toastErr = fmt.Errorf("%s", i18n.T("no active connection"))
 			return m, nil
 		}
 		m.busy = true
@@ -178,8 +178,8 @@ func (m DashboardModel) handleKey(msg tea.KeyMsg) (DashboardModel, tea.Cmd) {
 		if m.state == nil || m.state.ActiveType == "wifi" {
 
 			if *m.wifiEnabled {
-				m.toast = i18n.T("Estás conectado por Wi-Fi. Desconectate primero (x) para apagar la radio.")
-				m.toastErr = fmt.Errorf("wifi activo")
+				m.toast = i18n.T("You are connected via Wi-Fi. Disconnect first (x) to turn off the radio.")
+				m.toastErr = fmt.Errorf("%s", i18n.T("WiFi active"))
 				return m, nil
 			}
 		}
@@ -195,7 +195,7 @@ func (m DashboardModel) handleKey(msg tea.KeyMsg) (DashboardModel, tea.Cmd) {
 	return m, nil
 }
 
-func (m DashboardModel) dispositivoDesconectable() string {
+func (m DashboardModel) disconnectableDevice() string {
 	if m.state == nil {
 		return ""
 	}
@@ -205,15 +205,15 @@ func (m DashboardModel) dispositivoDesconectable() string {
 func (m DashboardModel) View() string {
 	if m.loading {
 		return theme.CardStyle.Render(
-			theme.CardTitleStyle.Render(icons.String(icons.IconNetwork)+" Estado de Red") + "\n\n" +
-				m.spinner.View() + " Obteniendo estado...",
+			theme.CardTitleStyle.Render(icons.String(icons.IconNetwork)+i18n.T(" Network Status")) + "\n\n" +
+				m.spinner.View() + i18n.T(" Getting status..."),
 		)
 	}
 
 	if m.err != nil {
 		return theme.CardStyle.Render(
-			theme.CardTitleStyle.Render(icons.String(icons.IconNetwork)+" Estado de Red") + "\n\n" +
-				theme.ErrorStyle.Render("Error al obtener estado: "+msgError(m.err)),
+			theme.CardTitleStyle.Render(icons.String(icons.IconNetwork)+i18n.T(" Network Status")) + "\n\n" +
+				theme.ErrorStyle.Render(i18n.T("Error getting state: ")+errorMessage(m.err)),
 		)
 	}
 
@@ -262,9 +262,9 @@ func (m DashboardModel) View() string {
 	content += "\n"
 
 	if state.Connectivity == network.ConnectivityFull || state.Connectivity == network.ConnectivityLimited || state.ActiveSSID != "" {
-		content += theme.LabelStyle.Render("Red activa:") + " " +
+		content += theme.LabelStyle.Render(i18n.T("Active network:")) + " " +
 			theme.ValueStyle.Render(state.ActiveSSID) + signalBars + "\n"
-		content += theme.LabelStyle.Render("Tipo:") + " " +
+		content += theme.LabelStyle.Render(i18n.T("Type:")) + " " +
 			theme.ValueStyle.Render(deviceIcon(state.ActiveType)+" "+state.ActiveType) + "\n"
 		if state.Speed != "" {
 			content += theme.LabelStyle.Render("Velocidad:") + " " +
@@ -281,7 +281,7 @@ func (m DashboardModel) View() string {
 				theme.ValueStyle.Render(strings.Join(state.DNSServers, ", ")) + "\n"
 		}
 	} else {
-		content += theme.WarningStyle.Render(i18n.T("  No hay conexión activa")) + "\n"
+		content += theme.WarningStyle.Render(i18n.T("  No active connection")) + "\n"
 	}
 
 	content += "\n" + theme.LabelStyle.Render("VPN activas:") + " "
@@ -295,19 +295,19 @@ func (m DashboardModel) View() string {
 		content += theme.ValueStyle.Render(icons.String(icons.IconClose)+" Ninguna") + "\n"
 	}
 
-	content += "\n" + theme.LabelStyle.Render("Dispositivo:") + " " +
+	content += "\n" + theme.LabelStyle.Render(i18n.T("Device:")) + " " +
 		theme.ValueStyle.Render(state.ActiveDevice) + "\n"
 
 	if m.wifiEnabled != nil {
-		estado := theme.SuccessStyle.Render("activado")
+		status := theme.SuccessStyle.Render("enabled")
 		if !*m.wifiEnabled {
-			estado = lipgloss.NewStyle().Foreground(theme.ColorMuted).Render("desactivado")
+			status = lipgloss.NewStyle().Foreground(theme.ColorMuted).Render("disabled")
 		}
-		content += theme.LabelStyle.Render("Radio Wi-Fi:") + " " + estado + "\n"
+		content += theme.LabelStyle.Render("Radio Wi-Fi:") + " " + status + "\n"
 	}
 
 	content += "\n" + theme.OutputHintStyle.Render(
-		"  x: Desconectar   w: Encender/apagar Wi-Fi   r: Refrescar")
+		"  x: Desconectar   w: Encender/apagar Wi-Fi   r: Refresh")
 
 	var toast string
 	if m.toast != "" {
@@ -318,11 +318,11 @@ func (m DashboardModel) View() string {
 			icono = icons.String(icons.IconClose)
 		}
 		toast = "\n" + theme.ToastStyle.Render(
-			estilo.Render(icono+" "+wrapTexto(m.toast, innerWidth-6)))
+			estilo.Render(icono+" "+wrapText(m.toast, innerWidth-6)))
 	}
 
 	return theme.CardStyle.Render(
-		theme.CardTitleStyle.Render(icons.String(icons.IconNetwork)+" Estado de Red") + "\n" +
+		theme.CardTitleStyle.Render(icons.String(icons.IconNetwork)+i18n.T(" Network Status")) + "\n" +
 			content + toast,
 	)
 }

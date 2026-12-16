@@ -33,7 +33,7 @@ func (c *NmcliClient) AddOpenVPNConnection(name, remote, port, username, passwor
 
 	_, err := runCmd(args...)
 	if err != nil {
-		return fmt.Errorf("crear conexión OpenVPN: %w", err)
+		return fmt.Errorf("create OpenVPN connection: %w", err)
 	}
 
 	if username != "" && password != "" {
@@ -64,7 +64,7 @@ func (c *NmcliClient) AddWireGuardConnection(name, iface, configFile string) err
 
 	_, err := runCmd(args...)
 	if err != nil {
-		return fmt.Errorf("crear conexión WireGuard: %w", err)
+		return fmt.Errorf("create WireGuard connection: %w", err)
 	}
 	return nil
 }
@@ -81,7 +81,7 @@ func (c *NmcliClient) AddSSTPConnection(name, server, username, password string)
 
 	_, err := runCmd(args...)
 	if err != nil {
-		return fmt.Errorf("crear conexión SSTP: %w", err)
+		return fmt.Errorf("create SSTP connection: %w", err)
 	}
 
 	if username != "" && password != "" {

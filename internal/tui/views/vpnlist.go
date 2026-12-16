@@ -59,11 +59,11 @@ func NewVPNList() VPNListModel {
 	return VPNListModel{
 		state:       vpnLoading,
 		spinner:     s,
-		addName:     newVPNInput(i18n.T("Nombre de la conexión VPN")),
+		addName:     newVPNInput(i18n.T("VPN connection name")),
 		addServer:   newVPNInput("Servidor (ej: vpn.example.com)"),
 		addPort:     newVPNInput("Puerto (ej: 1194)"),
 		addUser:     newVPNInput("Usuario"),
-		addPassword: newVPNPassword(i18n.T("Contraseña")),
+		addPassword: newVPNPassword(i18n.T("Password")),
 		addIface:    newVPNInput("Interfaz (ej: wg0)"),
 		addConfig:   newVPNInput("Ruta al archivo .conf (opcional)"),
 	}
@@ -126,7 +126,7 @@ func addVPN(name, vpnType, server, port, user, password string) tea.Msg {
 	case "sstp":
 		err = network.AddSSTPConnection(name, server, user, password)
 	default:
-		err = fmt.Errorf("tipo VPN no soportado: %s", vpnType)
+		err = fmt.Errorf("kind VPN no soportado: %s", vpnType)
 	}
 	return vpnActionMsg{action: "add", err: err}
 }
@@ -138,7 +138,7 @@ func (m VPNListModel) Update(msg tea.Msg) (VPNListModel, tea.Cmd) {
 		m.state = vpnIdle
 		if msg.err != nil {
 			m.err = msg.err
-			m.toast = msgError(msg.err)
+			m.toast = errorMessage(msg.err)
 			m.state = vpnError
 			break
 		}
@@ -150,7 +150,7 @@ func (m VPNListModel) Update(msg tea.Msg) (VPNListModel, tea.Cmd) {
 	case vpnActionMsg:
 		m.state = vpnDone
 		if msg.err != nil {
-			m.toast = msgError(msg.err)
+			m.toast = errorMessage(msg.err)
 			m.toastErr = msg.err
 		} else {
 			switch msg.action {
@@ -159,7 +159,7 @@ func (m VPNListModel) Update(msg tea.Msg) (VPNListModel, tea.Cmd) {
 			case "disconnect":
 				m.toast = icons.String(icons.IconCheck) + " VPN desconectada"
 			case "add":
-				m.toast = icons.String(icons.IconCheck) + i18n.T(" VPN añadida")
+				m.toast = icons.String(icons.IconCheck) + i18n.T(" VPN added")
 			}
 			m.toastErr = nil
 			return m, fetchVPNs
@@ -204,7 +204,7 @@ func (m VPNListModel) IsAdding() bool {
 	return m.state == vpnAddType || m.state == vpnAddConfig || m.state == vpnConfirmAdd
 }
 
-func (m VPNListModel) AceptaTexto() bool { return m.state == vpnAddConfig }
+func (m VPNListModel) AcceptsText() bool { return m.state == vpnAddConfig }
 
 func (m VPNListModel) handleIdleKey(msg tea.KeyMsg) (VPNListModel, tea.Cmd) {
 	sel := m.getSelectedName()
@@ -407,8 +407,8 @@ func (m VPNListModel) updateAddField(msg tea.KeyMsg) (VPNListModel, tea.Cmd) {
 func (m VPNListModel) doAddVPN() (VPNListModel, tea.Cmd) {
 	name := m.addName.Value()
 	if name == "" {
-		m.toast = icons.String(icons.IconClose) + " El nombre es obligatorio"
-		m.toastErr = fmt.Errorf("%s", i18n.T("nombre vacío"))
+		m.toast = icons.String(icons.IconClose) + " El name es obligatorio"
+		m.toastErr = fmt.Errorf("%s", i18n.T("empty name"))
 		m.state = vpnError
 		return m, nil
 	}
@@ -438,35 +438,35 @@ func (m VPNListModel) handleAddConfirmKey(msg tea.KeyMsg) (VPNListModel, tea.Cmd
 }
 
 func (m VPNListModel) renderAddConfirm() string {
-	fila := func(label, valor string) string {
-		if valor == "" {
-			valor = "-"
+	row := func(label, value string) string {
+		if value == "" {
+			value = "-"
 		}
-		return "  " + theme.LabelStyle.Render(label+":") + " " + theme.ValueStyle.Render(cortarPorAnchoPlano(valor, 40))
+		return "  " + theme.LabelStyle.Render(label+":") + " " + theme.ValueStyle.Render(truncatePlainToWidth(value, 40))
 	}
 
-	var filas []string
+	var rows []string
 	switch m.addType {
 	case "openvpn":
-		filas = []string{
-			fila("Nombre", m.addName.Value()),
-			fila("Servidor", m.addServer.Value()),
-			fila("Puerto", m.addPort.Value()),
-			fila("Usuario", m.addUser.Value()),
-			fila("Password", strings.Repeat("●", len([]rune(m.addPassword.Value())))),
+		rows = []string{
+			row(i18n.T("Name"), m.addName.Value()),
+			row("Servidor", m.addServer.Value()),
+			row("Puerto", m.addPort.Value()),
+			row("Usuario", m.addUser.Value()),
+			row("Password", strings.Repeat("●", len([]rune(m.addPassword.Value())))),
 		}
 	case "wireguard":
-		filas = []string{
-			fila("Nombre", m.addName.Value()),
-			fila("Interfaz", m.addIface.Value()),
-			fila("Config", m.addConfig.Value()),
+		rows = []string{
+			row(i18n.T("Name"), m.addName.Value()),
+			row("Interfaz", m.addIface.Value()),
+			row("Config", m.addConfig.Value()),
 		}
 	case "sstp":
-		filas = []string{
-			fila("Nombre", m.addName.Value()),
-			fila("Servidor", m.addServer.Value()),
-			fila("Usuario", m.addUser.Value()),
-			fila("Password", strings.Repeat("●", len([]rune(m.addPassword.Value())))),
+		rows = []string{
+			row(i18n.T("Name"), m.addName.Value()),
+			row("Servidor", m.addServer.Value()),
+			row("Usuario", m.addUser.Value()),
+			row("Password", strings.Repeat("●", len([]rune(m.addPassword.Value())))),
 		}
 	}
 
@@ -478,11 +478,11 @@ func (m VPNListModel) renderAddConfirm() string {
 		Render(
 			lipgloss.JoinVertical(lipgloss.Left,
 				lipgloss.NewStyle().Foreground(theme.ColorPrimary).Bold(true).
-					Render(icons.String(icons.IconVPN)+" Crear VPN "+fmt.Sprintf("(%s)", m.addType)),
+					Render(icons.String(icons.IconVPN)+" Create VPN "+fmt.Sprintf("(%s)", m.addType)),
 				"",
-				lipgloss.JoinVertical(lipgloss.Left, filas...),
+				lipgloss.JoinVertical(lipgloss.Left, rows...),
 				"",
-				theme.OutputHintStyle.Render("  Enter/y: Crear  Esc/n: Volver a editar"),
+				theme.OutputHintStyle.Render("  Enter/y: Create  Esc/n: Back to edit"),
 			),
 		)
 
@@ -557,13 +557,13 @@ func (m VPNListModel) renderTableView() string {
 
 	var body string
 	if len(m.vpns) == 0 {
-		body = i18n.T("\n  No hay VPNs configuradas.\n  Presiona Ctrl+n para añadir una.")
+		body = i18n.T("\\n  No VPNs configured.\\n  Press Ctrl+n to add one.")
 	} else {
 		body = theme.TableStyle.Render(m.table.View())
 	}
 
 	help := lipgloss.NewStyle().Foreground(theme.ColorSubtle).Render(
-		"  ↑/↓: Navegar  Enter: Conectar/Desconectar  Ctrl+n: Nueva VPN  r: Refrescar",
+		"  ↑/↓: Navigate  Enter: Connect/Desconectar  Ctrl+n: Nueva VPN  r: Refresh",
 	)
 
 	return theme.CardStyle.Render(
@@ -582,8 +582,8 @@ func (m VPNListModel) renderAddType() string {
 		name string
 		desc string
 	}{
-		{"o", "OpenVPN", i18n.T("Conexión estándar con servidor remoto")},
-		{"w", "WireGuard", i18n.T("VPN moderna con claves públicas/privadas")},
+		{"o", "OpenVPN", i18n.T("Standard connection with a remote server")},
+		{"w", "WireGuard", i18n.T("Modern VPN with public/private keys")},
 		{"s", "SSTP", "Secure Socket Tunneling Protocol"},
 	}
 
@@ -596,7 +596,7 @@ func (m VPNListModel) renderAddType() string {
 	}
 
 	help := lipgloss.NewStyle().Foreground(theme.ColorSubtle).Render(
-		"  o/w/s: Seleccionar tipo  Esc: Cancelar",
+		"  o/w/s: Select kind  Esc: Cancel",
 	)
 
 	return theme.CardStyle.Render(
@@ -617,10 +617,10 @@ func (m VPNListModel) renderAddConfig() string {
 
 		row := cursor + "  " + theme.LabelStyle.Render(label) + " " + input.View()
 		if cursor == "▸" {
-			row = cortarPorAncho(row, 72)
+			row = truncateToWidth(row, 72)
 			row = lipgloss.NewStyle().Foreground(theme.ColorPrimary).Render("▸") + row[1:]
 		} else {
-			row = cortarPorAncho(row, 72)
+			row = truncateToWidth(row, 72)
 		}
 		fields = append(fields, row)
 	}
@@ -632,7 +632,7 @@ func (m VPNListModel) renderAddConfig() string {
 		return " "
 	}
 
-	addField("Nombre:", cursor(0), m.addName)
+	addField("Name:", cursor(0), m.addName)
 	addField("Servidor:", cursor(1), m.addServer)
 
 	switch m.addType {
@@ -649,7 +649,7 @@ func (m VPNListModel) renderAddConfig() string {
 	}
 
 	help := theme.OutputHintStyle.Render(
-		i18n.T("  Tab/↓: Siguiente  Shift+Tab/↑: Anterior  Enter: Guardar (en el último campo)  Ctrl+s: Guardar  Esc: Cancelar"),
+		i18n.T("  Tab/↓: Next  Shift+Tab/↑: Previous  Enter: Save (on last field)  Ctrl+s: Save  Esc: Cancel"),
 	)
 
 	return theme.CardStyle.Render(
@@ -671,9 +671,9 @@ func (m VPNListModel) renderToast() string {
 
 func buildVPNTable(vpns []network.VPNConnection) table.Model {
 	columns := []table.Column{
-		{Title: "Nombre", Width: 24},
-		{Title: "Tipo", Width: 12},
-		{Title: "Estado", Width: 10},
+		{Title: i18n.T("Name"), Width: 24},
+		{Title: i18n.T("Type"), Width: 12},
+		{Title: i18n.T("Status"), Width: 10},
 	}
 
 	s := table.DefaultStyles()

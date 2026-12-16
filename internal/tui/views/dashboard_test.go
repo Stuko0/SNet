@@ -8,7 +8,7 @@ import (
 	"github.com/Stuko0/SNet/internal/network"
 )
 
-func estadoListo() DashboardModel {
+func readyState() DashboardModel {
 	m := NewDashboard()
 	m.loading = false
 	si := true
@@ -22,24 +22,24 @@ func estadoListo() DashboardModel {
 	return m
 }
 
-func TestDashboardXDesconecta(t *testing.T) {
-	m := estadoListo()
+func TestDashboardXDisconnects(t *testing.T) {
+	m := readyState()
 
 	updated, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'x'}})
 	if cmd == nil {
-		t.Fatal("'x' no disparó ningún comando")
+		t.Fatal("'x' did not trigger any command")
 	}
 	if !updated.busy {
-		t.Error("debería quedar en busy mientras corre la acción")
+		t.Error("should remain in busy while the action runs")
 	}
-	if actual := updated.dispositivoDesconectable(); actual != "wlan0" {
-		t.Errorf("dispositivo = %q, se esperaba wlan0", actual)
+	if actual := updated.disconnectableDevice(); actual != "wlan0" {
+		t.Errorf("device = %q, expected wlan0", actual)
 	}
 
 	msg := cmd()
 	batch, ok := msg.(tea.BatchMsg)
 	if !ok {
-		t.Fatalf("se esperaba tea.BatchMsg, se obtuvo %T", msg)
+		t.Fatalf("expected tea.BatchMsg, got %T", msg)
 	}
 	encontrado := false
 	for _, c := range batch {
@@ -48,56 +48,56 @@ func TestDashboardXDesconecta(t *testing.T) {
 		}
 		if am, ok := c().(dashboardActionMsg); ok {
 			encontrado = true
-			if am.accion != "disconnect" {
-				t.Errorf("acción = %q, se esperaba disconnect", am.accion)
+			if am.action != "disconnect" {
+				t.Errorf("action = %q, expected disconnect", am.action)
 			}
-			if am.nombre != "wlan0" {
-				t.Errorf("nombre = %q, se esperaba wlan0", am.nombre)
+			if am.name != "wlan0" {
+				t.Errorf("name = %q, expected wlan0", am.name)
 			}
 		}
 	}
 	if !encontrado {
-		t.Error("el batch no incluyó la acción de desconectar")
+		t.Error("batch did not include the disconnect action")
 	}
 }
 
-func TestDashboardXSinConexionAvisa(t *testing.T) {
+func TestDashboardXWithoutConnectionWarns(t *testing.T) {
 	m := NewDashboard()
 	m.loading = false
 	m.state = &network.NetworkState{Connectivity: network.ConnectivityNone}
 
 	updated, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'x'}})
 	if cmd != nil {
-		t.Error("no debería lanzar comando sin conexión activa")
+		t.Error("should not launch a command without an active connection")
 	}
 	if updated.toast == "" {
-		t.Error("debería avisar que no hay conexión para desconectar")
+		t.Error("should warn that there is no connection to disconnect")
 	}
 	if updated.busy {
-		t.Error("no debería quedar busy")
+		t.Error("should not stay busy")
 	}
 }
 
-func TestDashboardWToggleaRadio(t *testing.T) {
+func TestDashboardWTogglesRadio(t *testing.T) {
 	m := NewDashboard()
 	m.loading = false
-	apagado := false
-	m.wifiEnabled = &apagado
+	disabled := false
+	m.wifiEnabled = &disabled
 
 	m.state = &network.NetworkState{ActiveType: "ethernet"}
 
 	updated, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'w'}})
 	if cmd == nil {
-		t.Fatal("'w' no disparó ningún comando")
+		t.Fatal("'w' did not trigger any command")
 	}
 	if !updated.busy {
-		t.Error("debería quedar busy")
+		t.Error("should quedar busy")
 	}
 
 	msg := cmd()
 	batch, ok := msg.(tea.BatchMsg)
 	if !ok {
-		t.Fatalf("se esperaba tea.BatchMsg, se obtuvo %T", msg)
+		t.Fatalf("expected tea.BatchMsg, got %T", msg)
 	}
 	encontrado := false
 	for _, c := range batch {
@@ -107,120 +107,120 @@ func TestDashboardWToggleaRadio(t *testing.T) {
 		if am, ok := c().(dashboardActionMsg); ok {
 			encontrado = true
 
-			if am.accion != "radio-on" {
-				t.Errorf("acción = %q, se esperaba radio-on", am.accion)
+			if am.action != "radio-on" {
+				t.Errorf("action = %q, expected radio-on", am.action)
 			}
 		}
 	}
 	if !encontrado {
-		t.Error("el batch no incluyó la acción de radio")
+		t.Error("batch did not include the radio action")
 	}
 }
 
-func TestDashboardWNoApagaWiFiConectado(t *testing.T) {
-	m := estadoListo()
+func TestDashboardWDoesNotTurnOffConnectedWiFi(t *testing.T) {
+	m := readyState()
 
 	updated, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'w'}})
 	if cmd != nil {
-		t.Error("no debería apagar la radio estando conectado por Wi-Fi")
+		t.Error("should not turn off the radio while connected via Wi-Fi")
 	}
 	if updated.toast == "" {
-		t.Error("debería avisar por qué no se apaga")
+		t.Error("should warn why it cannot be turned off")
 	}
 	if updated.busy {
-		t.Error("no debería quedar busy")
+		t.Error("should not stay busy")
 	}
 	if updated.wifiEnabled == nil || !*updated.wifiEnabled {
-		t.Error("el estado de la radio no debería cambiar")
+		t.Error("radio state should not change")
 	}
 }
 
-func TestDashboardRadioMsgActualizaEstado(t *testing.T) {
+func TestDashboardRadioMsgUpdatesState(t *testing.T) {
 	m := NewDashboard()
 	if m.wifiEnabled != nil {
-		t.Fatal("arranca en nil (no consultado)")
+		t.Fatal("starts at nil (not queried)")
 	}
 	m, _ = m.Update(wifiRadioMsg{enabled: false})
 	if m.wifiEnabled == nil || *m.wifiEnabled {
-		t.Error("debería quedar en false")
+		t.Error("should remain in false")
 	}
 	m, _ = m.Update(wifiRadioMsg{enabled: true})
 	if m.wifiEnabled == nil || !*m.wifiEnabled {
-		t.Error("debería quedar en true")
+		t.Error("should remain in true")
 	}
 }
 
-func TestDashboardActionErrorMuestraMensaje(t *testing.T) {
-	m := estadoListo()
+func TestDashboardActionErrorShowsMessage(t *testing.T) {
+	m := readyState()
 	m.busy = true
 
 	err := &network.NmcliError{
 		Args:   []string{"device", "disconnect", "wlan0"},
 		Stderr: "Error: Not authorized to control networking.",
 	}
-	updated, _ := m.Update(dashboardActionMsg{accion: "disconnect", nombre: "wlan0", err: err})
+	updated, _ := m.Update(dashboardActionMsg{action: "disconnect", name: "wlan0", err: err})
 
 	if updated.busy {
-		t.Error("no debería quedar busy tras el error")
+		t.Error("should not stay busy tras el error")
 	}
 	if updated.toastErr == nil {
-		t.Error("debería registrar el error")
+		t.Error("should record the error")
 	}
-	if updated.toast != network.MsgSinPermisos {
-		t.Errorf("toast = %q, se esperaba el mensaje de permisos", updated.toast)
+	if updated.toast != network.MsgNoPermission {
+		t.Errorf("toast = %q, expected the permission message", updated.toast)
 	}
 }
 
-func TestDashboardActionExitosaRefresca(t *testing.T) {
-	m := estadoListo()
+func TestDashboardSuccessfulActionRefreshes(t *testing.T) {
+	m := readyState()
 	m.busy = true
 
-	updated, cmd := m.Update(dashboardActionMsg{accion: "disconnect", nombre: "wlan0"})
+	updated, cmd := m.Update(dashboardActionMsg{action: "disconnect", name: "wlan0"})
 	if updated.busy {
-		t.Error("no debería quedar busy")
+		t.Error("should not stay busy")
 	}
 	if updated.toast == "" {
-		t.Error("debería confirmar la desconexión")
+		t.Error("should confirm the disconnect")
 	}
 	if !updated.loading {
-		t.Error("debería volver a loading para refrescar el estado")
+		t.Error("should return to loading to refresh the state")
 	}
 	if cmd == nil {
-		t.Error("debería disparar el refresco")
+		t.Error("should trigger the refresh")
 	}
 }
 
-func TestDashboardIgnoraTeclasMientrasCarga(t *testing.T) {
-	m := estadoListo()
+func TestDashboardIgnoresKeysWhileLoading(t *testing.T) {
+	m := readyState()
 	m.loading = true
 	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'x'}})
 	if cmd != nil {
-		t.Error("no debería aceptar acciones mientras carga")
+		t.Error("no should accept acciones mientras carga")
 	}
 }
 
-func TestDashboardViewMuestraRadioYAtajos(t *testing.T) {
-	m := estadoListo()
+func TestDashboardViewShowsRadioAndShortcuts(t *testing.T) {
+	m := readyState()
 	v := m.View()
-	for _, want := range []string{"Radio Wi-Fi:", "activado", "x: Desconectar", "w:"} {
-		if !contiene(v, want) {
-			t.Errorf("la vista no contiene %q", want)
+	for _, want := range []string{"Radio Wi-Fi:", "enabled", "x: Desconectar", "w:"} {
+		if !contains(v, want) {
+			t.Errorf("view does not contain %q", want)
 		}
 	}
 
-	apagado := false
-	m.wifiEnabled = &apagado
-	if v := m.View(); !contiene(v, "desactivado") {
-		t.Error("con la radio apagada debería decir 'desactivado'")
+	disabled := false
+	m.wifiEnabled = &disabled
+	if v := m.View(); !contains(v, "disabled") {
+		t.Error("with the radio off it should say 'disabled'")
 	}
 
 	m.wifiEnabled = nil
-	if v := m.View(); contiene(v, "Radio Wi-Fi:") {
-		t.Error("sin dato de radio no debería mostrarse la fila")
+	if v := m.View(); contains(v, "Radio Wi-Fi:") {
+		t.Error("without radio data the row should not be shown")
 	}
 }
 
-func contiene(s, sub string) bool {
+func contains(s, sub string) bool {
 	for i := 0; i+len(sub) <= len(s); i++ {
 		if s[i:i+len(sub)] == sub {
 			return true

@@ -34,11 +34,11 @@ func TestLayoutResponsive(t *testing.T) {
 			fmt.Printf("size=%dx%d tab=%d maxLine=%d\n", w, h, tab, maxW)
 
 			if maxW > w {
-				t.Errorf("size %dx%d tab %d: línea de %d columnas desborda la terminal", w, h, tab, maxW)
+				t.Errorf("size %dx%d tab %d: line of %d columnas overflows the terminal", w, h, tab, maxW)
 			}
 
 			if w >= 100 && maxW < 60 {
-				t.Errorf("size %dx%d tab %d: contenido de solo %d columnas (layout colapsado)", w, h, tab, maxW)
+				t.Errorf("size %dx%d tab %d: content of only %d columns (collapsed layout)", w, h, tab, maxW)
 			}
 		}
 	}

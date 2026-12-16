@@ -242,13 +242,13 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 func (m Model) activeViewAcceptsText() bool {
 	switch m.activeTab {
 	case 1:
-		return m.wifiList.AceptaTexto()
+		return m.wifiList.AcceptsText()
 	case 2:
-		return m.saved.AceptaTexto()
+		return m.saved.AcceptsText()
 	case 3:
-		return m.vpnList.AceptaTexto()
+		return m.vpnList.AcceptsText()
 	case 4:
-		return m.hotspot.AceptaTexto()
+		return m.hotspot.AcceptsText()
 	}
 	return false
 }
@@ -309,8 +309,8 @@ func (m Model) View() string {
 		contentWidth = minContentWidth
 	}
 
-	if tabAncho := lipgloss.Width(renderTabs(0)); tabAncho > contentWidth {
-		contentWidth = tabAncho
+	if tabWidth := lipgloss.Width(renderTabs(0)); tabWidth > contentWidth {
+		contentWidth = tabWidth
 	}
 
 	var content string
@@ -335,21 +335,21 @@ func (m Model) View() string {
 	header := m.renderHeader(contentWidth)
 	footer := renderFooter(m.quitting, m.showHelp, m.activeTab, contentWidth)
 
-	normalizar := func(s string) string {
-		lineas := strings.Split(s, "\n")
-		for i, l := range lineas {
+	normalize := func(s string) string {
+		lines := strings.Split(s, "\n")
+		for i, l := range lines {
 			if w := lipgloss.Width(l); w < contentWidth {
-				lineas[i] = l + strings.Repeat(" ", contentWidth-w)
+				lines[i] = l + strings.Repeat(" ", contentWidth-w)
 			}
 		}
-		return strings.Join(lineas, "\n")
+		return strings.Join(lines, "\n")
 	}
 
 	inner := lipgloss.JoinVertical(lipgloss.Left,
-		normalizar(header),
-		normalizar(tabRow),
-		normalizar(content),
-		normalizar(footer),
+		normalize(header),
+		normalize(tabRow),
+		normalize(content),
+		normalize(footer),
 	)
 
 	if m.width > contentWidth+2*appPadding {
@@ -378,7 +378,7 @@ func (m Model) View() string {
 	return theme.AppStyle.Render(inner)
 }
 
-func (m Model) renderHeader(ancho int) string {
+func (m Model) renderHeader(width int) string {
 	izq := lipgloss.JoinHorizontal(lipgloss.Center,
 		theme.LogoStyle.Render(icons.String(icons.IconLogo)+" SNet"),
 		theme.TitleStyle.Render("v0.1.0"),
@@ -387,7 +387,7 @@ func (m Model) renderHeader(ancho int) string {
 
 	der = lipgloss.NewStyle().Foreground(theme.ColorSubtle).Render("NetworkManager TUI")
 
-	espacio := ancho - lipgloss.Width(izq) - lipgloss.Width(der)
+	espacio := width - lipgloss.Width(izq) - lipgloss.Width(der)
 	if espacio < 1 {
 		espacio = 1
 	}
@@ -406,10 +406,10 @@ func (m Model) renderQuitConfirm() string {
 		Width(40).
 		Render(
 			lipgloss.JoinVertical(lipgloss.Center,
-				lipgloss.NewStyle().Foreground(theme.ColorDanger).Bold(true).Render(i18n.T("¿Salir de SNet?")),
+				lipgloss.NewStyle().Foreground(theme.ColorDanger).Bold(true).Render(i18n.T("Quit SNet?")),
 				"",
-				"Presiona "+keyStyle("Ctrl+q")+" para confirmar",
-				"o cualquier otra tecla para cancelar.",
+				i18n.T("Press ")+keyStyle("Ctrl+q")+i18n.T(" to confirm"),
+				i18n.T("or any other key to cancel."),
 			),
 		)
 }
@@ -426,10 +426,10 @@ func renderTabs(active int) string {
 	return lipgloss.JoinHorizontal(lipgloss.Top, tabs...)
 }
 
-func renderFooter(quitting bool, showHelp bool, activeTab int, ancho int) string {
+func renderFooter(quitting bool, showHelp bool, activeTab int, width int) string {
 	if showHelp {
-		return theme.FooterStyle.Width(ancho).
-			Render("Presiona ? o Esc para cerrar la ayuda")
+		return theme.FooterStyle.Width(width).
+			Render(i18n.T("Press ? or Esc to close help"))
 	}
 	if quitting {
 		return ""
@@ -442,53 +442,53 @@ func renderFooter(quitting bool, showHelp bool, activeTab int, ancho int) string
 		keys = []struct{ key, desc string }{
 			{"x", "Desconectar"},
 			{"w", "Wi-Fi on/off"},
-			{"r", "Refrescar"},
-			{"Tab", "Navegar"},
-			{"?", "Ayuda"},
+			{"r", "Refresh"},
+			{"Tab", "Navigate"},
+			{"?", "Help"},
 			{"Ctrl+q", "Salir"},
 		}
 	case 1:
 		keys = []struct{ key, desc string }{
-			{"↑/↓", "Navegar"},
-			{"Enter", "Conectar"},
-			{"r", "Buscar"},
-			{"Tab", "Siguiente"},
-			{"?", "Ayuda"},
+			{"↑/↓", "Navigate"},
+			{"Enter", "Connect"},
+			{"r", "Search"},
+			{"Tab", i18n.T("Next")},
+			{"?", "Help"},
 		}
 	case 2:
 		keys = []struct{ key, desc string }{
-			{"↑/↓", "Navegar"},
-			{"Enter", "Conectar"},
-			{"/", "Buscar"},
+			{"↑/↓", "Navigate"},
+			{"Enter", "Connect"},
+			{"/", "Search"},
 			{"s", "Ordenar"},
-			{"e", "Editar"},
-			{"d", "Eliminar"},
-			{"p", i18n.T("Contraseña")},
-			{"r", "Refrescar"},
-			{"?", "Ayuda"},
+			{"e", "Edit"},
+			{"d", "Delete"},
+			{"p", i18n.T("Password")},
+			{"r", "Refresh"},
+			{"?", "Help"},
 		}
 	case 3:
 		keys = []struct{ key, desc string }{
-			{"↑/↓", "Navegar"},
-			{"Enter", "Conectar/Desconectar"},
-			{"e", "Editar"},
+			{"↑/↓", "Navigate"},
+			{"Enter", "Connect/Desconectar"},
+			{"e", "Edit"},
 			{"Ctrl+n", "Nueva VPN"},
-			{"r", "Refrescar"},
-			{"?", "Ayuda"},
+			{"r", "Refresh"},
+			{"?", "Help"},
 		}
 	case 4:
 		keys = []struct{ key, desc string }{
-			{"Tab/↓", "Navegar"},
+			{"Tab/↓", "Navigate"},
 			{"Enter", "Iniciar/Detener"},
 			{"←/→", "Banda"},
-			{"r", "Refrescar"},
-			{"?", "Ayuda"},
+			{"r", "Refresh"},
+			{"?", "Help"},
 		}
 	default:
 		keys = []struct{ key, desc string }{
-			{"Tab", "Navegar"},
+			{"Tab", "Navigate"},
 			{"r", "Refresh"},
-			{"?", "Ayuda"},
+			{"?", "Help"},
 			{"Ctrl+q", "Salir"},
 		}
 	}
@@ -500,57 +500,57 @@ func renderFooter(quitting bool, showHelp bool, activeTab int, ancho int) string
 		bloque := theme.FooterKeyStyle.Render(" "+k.key+" ") +
 			theme.FooterDescStyle.Render(" "+k.desc+" ")
 		w := lipgloss.Width(bloque) + len(sep)
-		if usado+w > ancho {
+		if usado+w > width {
 			break
 		}
 		parts = append(parts, bloque)
 		usado += w
 	}
 
-	linea := lipgloss.JoinHorizontal(lipgloss.Center, parts...)
+	line := lipgloss.JoinHorizontal(lipgloss.Center, parts...)
 	if n := len(parts); n < len(keys) {
-		linea += theme.FooterDescStyle.Render("…")
+		line += theme.FooterDescStyle.Render("…")
 	}
 
-	linea = ansi.Truncate(linea, ancho, "…")
-	if w := lipgloss.Width(linea); w < ancho {
-		linea += strings.Repeat(" ", ancho-w)
+	line = ansi.Truncate(line, width, "…")
+	if w := lipgloss.Width(line); w < width {
+		line += strings.Repeat(" ", width-w)
 	}
-	return theme.FooterStyle.Render(linea)
+	return theme.FooterStyle.Render(line)
 }
 
 func renderHelp(width, height int) string {
 	helpContent := theme.HelpStyle.Render(
 		lipgloss.JoinVertical(lipgloss.Left,
-			lipgloss.NewStyle().Foreground(theme.ColorPrimary).Bold(true).Render("Ayuda de SNet"),
+			lipgloss.NewStyle().Foreground(theme.ColorPrimary).Bold(true).Render("SNet Help"),
 			"",
-			i18n.T("  Navegación:"),
-			helpRow("Tab / Shift+Tab", "Cambiar entre vistas"),
-			helpRow("↑ / ↓ / k / j", "Navegar listas"),
-			helpRow("Enter", "Seleccionar / conectar"),
+			i18n.T("  Navigation:"),
+			helpRow("Tab / Shift+Tab", i18n.T("Switch between views")),
+			helpRow("↑ / ↓ / k / j", i18n.T("Navigate lists")),
+			helpRow("Enter", i18n.T("Select / connect")),
 			"",
 			"  Acciones:",
-			helpRow("r", "Refrescar estado / escanear"),
-			helpRow("/", "Buscar en la lista (Esc limpia)"),
-			helpRow("s", "Cambiar el orden de la lista"),
-			helpRow("x", i18n.T("Desconectar la conexión activa (Estado)")),
-			helpRow("w", "Encender/apagar la radio Wi-Fi (Estado)"),
-			helpRow("e", i18n.T("Editar conexión")),
-			helpRow("d", i18n.T("Eliminar conexión")),
-			helpRow("p", i18n.T("Ver contraseña guardada (Wi-Fi)")),
-			helpRow("c", i18n.T("Copiar la contraseña mostrada")),
-			helpRow("Ctrl+n", "Nuevo (red / VPN / hotspot)"),
+			helpRow("r", i18n.T("Refresh status / scan")),
+			helpRow("/", i18n.T("Search the list (Esc clears)")),
+			helpRow("s", i18n.T("Change the list sort order")),
+			helpRow("x", i18n.T("Disconnect the active connection (Status)")),
+			helpRow("w", i18n.T("Turn Wi-Fi radio on/off (Status)")),
+			helpRow("e", i18n.T("Edit connection")),
+			helpRow("d", i18n.T("Delete connection")),
+			helpRow("p", i18n.T("View saved password (Wi-Fi)")),
+			helpRow("c", i18n.T("Copy the displayed password")),
+			helpRow("Ctrl+n", i18n.T("New (network / VPN / hotspot)")),
 			"",
 			"  Notas:",
-			helpRow("Guardadas", i18n.T("con 'e' se abre el editor de la conexión")),
-			helpRow("VPN", i18n.T("Enter avanza campo; en el último, crea (Ctrl+s siempre)")),
-			helpRow("Hotspot", "←/→ cambia la banda; requiere 8+ caracteres"),
+			helpRow(i18n.T("Saved"), i18n.T("press 'e' to open the connection editor")),
+			helpRow("VPN", i18n.T("Enter advances a field; on the last one, it creates (Ctrl+s always)")),
+			helpRow(i18n.T("Hotspot"), i18n.T("←/→ changes the band; requires 8+ characters")),
 			"",
 			"  General:",
-			helpRow("?", "Mostrar esta ayuda"),
-			helpRow("Ctrl+q / q", "Salir"),
+			helpRow("?", i18n.T("Show this help")),
+			helpRow("Ctrl+q / q", i18n.T("Salir")),
 			"",
-			lipgloss.NewStyle().Foreground(theme.ColorSubtle).Render("Presiona ? o Esc para cerrar"),
+			lipgloss.NewStyle().Foreground(theme.ColorSubtle).Render(i18n.T("Press ? or Esc to close")),
 		),
 	)
 	return lipgloss.Place(width, height,

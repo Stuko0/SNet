@@ -2,8 +2,8 @@ package i18n
 
 import "testing"
 
-func TestDetectIdiomaDelSO(t *testing.T) {
-	casos := []struct {
+func TestDetectOSLanguage(t *testing.T) {
+	cases := []struct {
 		locale string
 		want   Lang
 	}{
@@ -15,69 +15,69 @@ func TestDetectIdiomaDelSO(t *testing.T) {
 		{"POSIX", English},
 		{"", English},
 	}
-	for _, c := range casos {
+	for _, c := range cases {
 		t.Setenv("LC_ALL", c.locale)
 		t.Setenv("LC_MESSAGES", "")
 		t.Setenv("LANG", "")
 		t.Setenv("LANGUAGE", "")
 		if got := detect(); got != c.want {
-			t.Errorf("detect(%q) = %q, se esperaba %q", c.locale, got, c.want)
+			t.Errorf("detect(%q) = %q, want %q", c.locale, got, c.want)
 		}
 	}
 }
 
-func TestDetectSinLCAllUsaLang(t *testing.T) {
+func TestDetectFallsBackToLang(t *testing.T) {
 	t.Setenv("LC_ALL", "")
 	t.Setenv("LC_MESSAGES", "")
 	t.Setenv("LANG", "es_BO.UTF-8")
 	t.Setenv("LANGUAGE", "")
 	if got := detect(); got != Spanish {
-		t.Errorf("detect() = %q, se esperaba es", got)
+		t.Errorf("detect() = %q, want es", got)
 	}
 }
 
-func TestTRetornaTraduccionEnIngles(t *testing.T) {
-	t.Setenv("LC_ALL", "en_US.UTF-8")
+func TestTReturnsSpanishTranslation(t *testing.T) {
+	t.Setenv("LC_ALL", "es_ES.UTF-8")
 	t.Setenv("LC_MESSAGES", "")
 	t.Setenv("LANG", "")
 	t.Setenv("LANGUAGE", "")
 	orig := current
 	current = detect()
 	defer func() { current = orig }()
-	if got := T(KeySinPermisos); got == KeySinPermisos {
-		t.Error("T() no tradujo el mensaje en inglés")
+	if got := T(KeyNoPermission); got == KeyNoPermission {
+		t.Error("T() did not translate the message into Spanish")
 	}
 }
 
-func TestTConservaElTextoEnEspanol(t *testing.T) {
+func TestTPreservesEnglishText(t *testing.T) {
 	orig := current
-	current = Spanish
+	current = English
 	defer func() { current = orig }()
-	if got := T(KeySinPermisos); got != KeySinPermisos {
-		t.Errorf("T() = %q, se esperaba el original en español", got)
+	if got := T(KeyNoPermission); got != KeyNoPermission {
+		t.Errorf("T() = %q, want the original English text", got)
 	}
 }
 
-func TestTodoTextoVisibleTieneTraduccion(t *testing.T) {
-	faltan := []string{}
-	for k := range en {
+func TestAllVisibleTextHasTranslation(t *testing.T) {
+	missing := []string{}
+	for k := range es {
 		if k == "" {
-			faltan = append(faltan, "(clave vacía)")
+			missing = append(missing, "(empty key)")
 		}
 	}
 	for _, k := range []string{
-		KeySinPermisos, KeyPwdIncorrecta, KeyNoEncontrada, KeyTimeout,
-		KeyHardwareOcup, KeyYaActiva, KeySinNM, KeyGenerico,
-		"Sin permisos", "Contraseña", "Salir", "Ayuda", "Conectar",
-		"Buscar conexión...", "Buscar", "Navegar", "Refrescar", "Volver",
-		"Señal", "Seguridad", "Estado", "Nombre", "Tipo", "Dispositivo",
-		"Siguiente pestaña", "Pestaña anterior", "Editar", "Eliminar",
+		KeyNoPermission, KeyBadPassword, KeyNotFound, KeyTimeout,
+		KeyHardwareBusy, KeyAlreadyActive, KeyNoNM, KeyGeneric,
+		"No permission", "Password", "Quit", "Help", "Connect",
+		"Search connection...", "Search: ", "Navigate", "Refresh", "Back",
+		"Signal", "Security", "Status", "Name", "Type", "Device",
+		"Next tab", "Previous tab", "Edit", "Delete",
 	} {
-		if _, ok := en[k]; !ok {
-			faltan = append(faltan, k)
+		if _, ok := es[k]; !ok {
+			missing = append(missing, k)
 		}
 	}
-	if len(faltan) > 0 {
-		t.Errorf("claves sin traducir: %v", faltan)
+	if len(missing) > 0 {
+		t.Errorf("text without translation: %v", missing)
 	}
 }

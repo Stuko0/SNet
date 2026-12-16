@@ -13,7 +13,7 @@ func visibleWidth(s string) int {
 	return lipgloss.Width(s)
 }
 
-func cortarPorAncho(s string, max int) string {
+func truncateToWidth(s string, max int) string {
 	if max <= 0 {
 		return ""
 	}
@@ -37,7 +37,7 @@ func cortarPorAncho(s string, max int) string {
 	return b.String() + "…"
 }
 
-func cortarPorAnchoPlano(s string, max int) string {
+func truncatePlainToWidth(s string, max int) string {
 	if max <= 0 {
 		return ""
 	}
@@ -51,65 +51,65 @@ func cortarPorAnchoPlano(s string, max int) string {
 	return string(r[:max-1]) + "…"
 }
 
-func msgError(err error) string {
+func errorMessage(err error) string {
 	if err == nil {
 		return ""
 	}
 	return network.UserMessage(err)
 }
 
-func esTimeout(err error) bool {
+func isTimeout(err error) bool {
 	if err == nil {
 		return false
 	}
 	return network.UserMessage(err) == network.MsgTimeout
 }
 
-func nuevaFilaInput(focused bool, label string, input textinput.Model) string {
+func newInputRow(focused bool, label string, input textinput.Model) string {
 	cursor := "  "
 	if focused {
 		cursor = lipgloss.NewStyle().Foreground(theme.ColorPrimary).Render("▸ ")
 	}
-	texto := theme.LabelStyle.Render(label+":") + " " + input.View()
-	return cortarPorAncho(cursor+texto, 72)
+	text := theme.LabelStyle.Render(label+":") + " " + input.View()
+	return truncateToWidth(cursor+text, 72)
 }
 
-func wrapTexto(s string, ancho int) string {
-	if ancho <= 1 {
+func wrapText(s string, width int) string {
+	if width <= 1 {
 		return s
 	}
 
-	var salida []string
-	for _, parrafo := range strings.Split(s, "\n") {
-		palabras := strings.Fields(parrafo)
-		if len(palabras) == 0 {
-			salida = append(salida, "")
+	var output []string
+	for _, paragraph := range strings.Split(s, "\n") {
+		words := strings.Fields(paragraph)
+		if len(words) == 0 {
+			output = append(output, "")
 			continue
 		}
-		linea := ""
-		for _, p := range palabras {
-			candidata := p
-			if linea != "" {
-				candidata = linea + " " + p
+		line := ""
+		for _, p := range words {
+			candidate := p
+			if line != "" {
+				candidate = line + " " + p
 			}
-			if len([]rune(candidata)) <= ancho {
-				linea = candidata
+			if len([]rune(candidate)) <= width {
+				line = candidate
 				continue
 			}
-			if linea != "" {
-				salida = append(salida, linea)
+			if line != "" {
+				output = append(output, line)
 			}
 
-			resto := []rune(p)
-			for len(resto) > ancho {
-				salida = append(salida, string(resto[:ancho]))
-				resto = resto[ancho:]
+			remainder := []rune(p)
+			for len(remainder) > width {
+				output = append(output, string(remainder[:width]))
+				remainder = remainder[width:]
 			}
-			linea = string(resto)
+			line = string(remainder)
 		}
-		if linea != "" {
-			salida = append(salida, linea)
+		if line != "" {
+			output = append(output, line)
 		}
 	}
-	return strings.Join(salida, "\n")
+	return strings.Join(output, "\n")
 }

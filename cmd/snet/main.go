@@ -17,8 +17,8 @@ import (
 func main() {
 
 	if !commandExists("nmcli") {
-		fmt.Fprintln(os.Stderr, i18n.T("Error: nmcli no está instalado."))
-		fmt.Fprintln(os.Stderr, i18n.T("Instálalo con: sudo dnf install NetworkManager-cli"))
+		fmt.Fprintln(os.Stderr, i18n.T("Error: nmcli is not installed."))
+		fmt.Fprintln(os.Stderr, i18n.T("Install it with: sudo dnf install NetworkManager-cli"))
 		os.Exit(1)
 	}
 
@@ -44,7 +44,7 @@ func main() {
 	if _, err := p.Run(); err != nil {
 
 		escribirConfig()
-		fmt.Fprintf(os.Stderr, i18n.T("Error al ejecutar SNet: %v\n"), err)
+		fmt.Fprintf(os.Stderr, i18n.T("Error running SNet: %v\\n"), err)
 		os.Exit(1)
 	}
 	escribirConfig()

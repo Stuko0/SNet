@@ -8,19 +8,19 @@ import (
 )
 
 const (
-	msgSinPermisos   = i18n.KeySinPermisos
-	msgPwdIncorrecta = i18n.KeyPwdIncorrecta
-	msgNoEncontrada  = i18n.KeyNoEncontrada
+	msgNoPermission  = i18n.KeyNoPermission
+	msgBadPassword   = i18n.KeyBadPassword
+	msgNotFound      = i18n.KeyNotFound
 	msgTimeout       = i18n.KeyTimeout
-	msgHardwareOcup  = i18n.KeyHardwareOcup
-	msgYaActiva      = i18n.KeyYaActiva
-	msgSinNM         = i18n.KeySinNM
-	msgGenerico      = i18n.KeyGenerico
+	msgHardwareBusy  = i18n.KeyHardwareBusy
+	msgAlreadyActive = i18n.KeyAlreadyActive
+	msgNoNM          = i18n.KeyNoNM
+	msgGeneric       = i18n.KeyGeneric
 )
 
 var (
-	MsgTimeout     = i18n.T(msgTimeout)
-	MsgSinPermisos = i18n.T(msgSinPermisos)
+	MsgTimeout      = i18n.T(msgTimeout)
+	MsgNoPermission = i18n.T(msgNoPermission)
 )
 
 func userMessage(err error) string {
@@ -46,7 +46,7 @@ func userMessage(err error) string {
 		strings.Contains(e, "permission denied"),
 		strings.Contains(e, "could not create polkit"),
 		strings.Contains(e, "requires authentication"):
-		return i18n.T(msgSinPermisos)
+		return i18n.T(msgNoPermission)
 
 	case strings.Contains(e, "secrets were required"),
 		strings.Contains(e, "no secrets"),
@@ -55,7 +55,7 @@ func userMessage(err error) string {
 		strings.Contains(e, "802-1x"),
 		strings.Contains(e, "802.1x"),
 		strings.Contains(e, "psk"):
-		return i18n.T(msgPwdIncorrecta)
+		return i18n.T(msgBadPassword)
 
 	case strings.Contains(e, "timeout"),
 		strings.Contains(e, "timed out"):
@@ -66,30 +66,30 @@ func userMessage(err error) string {
 		strings.Contains(e, "not in range"),
 		strings.Contains(e, "unknown connection"),
 		strings.Contains(e, "does not exist"):
-		return i18n.T(msgNoEncontrada)
+		return i18n.T(msgNotFound)
 
 	case strings.Contains(e, "not compatible with"),
 		strings.Contains(e, "device is busy"),
 		strings.Contains(e, "busy"),
 		strings.Contains(e, "ap mode"),
 		strings.Contains(e, "not supported"):
-		return i18n.T(msgHardwareOcup)
+		return i18n.T(msgHardwareBusy)
 
 	case strings.Contains(e, "already active"),
 		strings.Contains(e, "already connected"):
-		return i18n.T(msgYaActiva)
+		return i18n.T(msgAlreadyActive)
 
 	case strings.Contains(e, "could not connect to networkmanager"),
 		strings.Contains(e, "networkmanager is not running"),
 		strings.Contains(e, "is not available"):
-		return i18n.T(msgSinNM)
+		return i18n.T(msgNoNM)
 	}
 
-	detalle := sanitizeStderr(nerr.Stderr)
-	if detalle == "" {
-		return i18n.T(msgGenerico)
+	detail := sanitizeStderr(nerr.Stderr)
+	if detail == "" {
+		return i18n.T(msgGeneric)
 	}
-	return i18n.T(msgGenerico) + ": " + detalle
+	return i18n.T(msgGeneric) + ": " + detail
 }
 
 func sanitizeStderr(s string) string {
@@ -97,9 +97,9 @@ func sanitizeStderr(s string) string {
 	s = strings.TrimPrefix(s, "Error: ")
 	s = strings.Join(strings.Fields(s), " ")
 	const max = 160
-	runas := []rune(s)
-	if len(runas) > max {
-		return string(runas[:max-1]) + "…"
+	runes := []rune(s)
+	if len(runes) > max {
+		return string(runes[:max-1]) + "…"
 	}
 	return s
 }
@@ -107,17 +107,17 @@ func sanitizeStderr(s string) string {
 func UserMessage(err error) string { return userMessage(err) }
 
 func redactArgs(args []string) string {
-	sensibles := map[string]bool{
+	sensitive := map[string]bool{
 		"password": true, "psk": true, "802-11-wireless-security.psk": true,
 		"vpn.secrets": true, "key": true, "secret": true,
 	}
 	out := make([]string, 0, len(args))
-	ocultarSiguiente := false
+	hideNext := false
 	for _, a := range args {
 		switch {
-		case ocultarSiguiente:
+		case hideNext:
 			out = append(out, "****")
-			ocultarSiguiente = false
+			hideNext = false
 
 		case strings.Contains(strings.ToLower(a), "password="):
 			i := strings.Index(strings.ToLower(a), "password=")
@@ -125,9 +125,9 @@ func redactArgs(args []string) string {
 		case strings.Contains(strings.ToLower(a), "psk="):
 			i := strings.Index(strings.ToLower(a), "psk=")
 			out = append(out, a[:i+len("psk=")]+"****")
-		case sensibles[strings.ToLower(a)]:
+		case sensitive[strings.ToLower(a)]:
 			out = append(out, a)
-			ocultarSiguiente = true
+			hideNext = true
 		default:
 			out = append(out, a)
 		}
@@ -135,12 +135,12 @@ func redactArgs(args []string) string {
 	return strings.Join(out, " ")
 }
 
-func ErrorConDetalle(contexto string, err error) error {
+func ErrorWithDetail(context string, err error) error {
 	if err == nil {
 		return nil
 	}
 	if msg := userMessage(err); msg != "" {
-		return fmt.Errorf("%s: %s", contexto, msg)
+		return fmt.Errorf("%s: %s", context, msg)
 	}
-	return fmt.Errorf("%s: %w", contexto, err)
+	return fmt.Errorf("%s: %w", context, err)
 }

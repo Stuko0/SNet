@@ -14,13 +14,13 @@ func newPasswordFocusedModel(t *testing.T) Model {
 	return m
 }
 
-func TestEscribirREnPasswordNoDisparaRefreshGlobal(t *testing.T) {
+func TestTypingRInPasswordDoesNotTriggerGlobalRefresh(t *testing.T) {
 	m := newPasswordFocusedModel(t)
-	if !m.wifiList.AceptaTexto() {
-		t.Fatal("password no enfocado")
+	if !m.wifiList.AcceptsText() {
+		t.Fatal("password not focused")
 	}
 	m, _ = updateM(m, keyRunes("r"))
-	if got := m.wifiList.PasswordValor(); got != "r" {
-		t.Fatalf("la 'r' no llegó a la contraseña: %q", got)
+	if got := m.wifiList.PasswordValue(); got != "r" {
+		t.Fatalf("the 'r' did not reach the password: %q", got)
 	}
 }

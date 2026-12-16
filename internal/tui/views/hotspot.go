@@ -46,13 +46,13 @@ func NewHotspot() HotspotModel {
 	s.Style = lipgloss.NewStyle().Foreground(theme.ColorPrimary)
 
 	ssid := textinput.New()
-	ssid.Placeholder = "Mi Hotspot"
+	ssid.Placeholder = i18n.T("My Hotspot")
 	ssid.CharLimit = 32
 	ssid.Width = 30
 	ssid.Focus()
 
 	pwd := textinput.New()
-	pwd.Placeholder = i18n.T("Mínimo 8 caracteres")
+	pwd.Placeholder = i18n.T("Minimum 8 characters")
 	pwd.EchoMode = textinput.EchoPassword
 	pwd.EchoCharacter = '●'
 	pwd.CharLimit = 64
@@ -124,16 +124,16 @@ func (m HotspotModel) Update(msg tea.Msg) (HotspotModel, tea.Cmd) {
 		if msg.err != nil {
 			m.state = hotspotError
 			m.toastErr = msg.err
-			m.toast = msgError(msg.err)
+			m.toast = errorMessage(msg.err)
 		} else {
 			m.state = hotspotDone
 			m.toastErr = nil
 			if msg.action == "start" {
-				m.toast = icons.String(icons.IconCheck) + " Hotspot iniciado"
+				m.toast = icons.String(icons.IconCheck) + i18n.T(" Hotspot started")
 
 				return m, fetchHotspotStatus
 			} else {
-				m.toast = icons.String(icons.IconCheck) + " Hotspot detenido"
+				m.toast = icons.String(icons.IconCheck) + i18n.T(" Hotspot stopped")
 				m.status = &network.HotspotConfig{Active: false}
 			}
 		}
@@ -249,21 +249,21 @@ func (m HotspotModel) doStart() (HotspotModel, tea.Cmd) {
 
 	ssid := m.ssidInput.Value()
 	if ssid == "" {
-		m.toast = icons.String(icons.IconClose) + i18n.T(" El SSID no puede estar vacío")
-		m.toastErr = fmt.Errorf("%s", i18n.T("SSID vacío"))
+		m.toast = icons.String(icons.IconClose) + i18n.T(" SSID cannot be empty")
+		m.toastErr = fmt.Errorf("%s", i18n.T("empty SSID"))
 		m.state = hotspotError
 		return m, nil
 	}
 
 	pwd := m.passwordInput.Value()
 	if pwd == "" {
-		m.toast = icons.String(icons.IconClose) + i18n.T(" La contraseña es obligatoria")
-		m.toastErr = fmt.Errorf("%s", i18n.T("password vacía"))
+		m.toast = icons.String(icons.IconClose) + i18n.T(" Password is required")
+		m.toastErr = fmt.Errorf("%s", i18n.T("empty password"))
 		m.state = hotspotError
 		return m, nil
 	}
 	if len(pwd) < 8 {
-		m.toast = icons.String(icons.IconClose) + i18n.T(" La contraseña debe tener al menos 8 caracteres")
+		m.toast = icons.String(icons.IconClose) + i18n.T(" Password must be at least 8 characters")
 		m.toastErr = fmt.Errorf("password muy corta")
 		m.state = hotspotError
 		return m, nil
@@ -271,8 +271,8 @@ func (m HotspotModel) doStart() (HotspotModel, tea.Cmd) {
 
 	iface := network.GetHotspotIface()
 	if iface == "" {
-		m.toast = icons.String(icons.IconClose) + i18n.T(" No se encontró interfaz Wi-Fi")
-		m.toastErr = fmt.Errorf("sin interfaz Wi-Fi")
+		m.toast = icons.String(icons.IconClose) + i18n.T(" No Wi-Fi interface found")
+		m.toastErr = fmt.Errorf("%s", i18n.T("no Wi-Fi interface"))
 		m.state = hotspotError
 		return m, nil
 	}
@@ -290,7 +290,7 @@ func (m HotspotModel) doStart() (HotspotModel, tea.Cmd) {
 	})
 }
 
-func (m HotspotModel) AceptaTexto() bool {
+func (m HotspotModel) AcceptsText() bool {
 	if m.status != nil && m.status.Active {
 		return false
 	}
@@ -328,21 +328,21 @@ func (m HotspotModel) View() string {
 	if m.state == hotspotScanning {
 		return theme.CardStyle.Render(
 			theme.CardTitleStyle.Render(icons.String(icons.IconHotspot)+" Hotspot") + "\n\n" +
-				m.spinner.View() + " Verificando estado...",
+				m.spinner.View() + i18n.T(" Checking status..."),
 		)
 	}
 
 	if m.state == hotspotStarting {
 		return theme.CardStyle.Render(
 			theme.CardTitleStyle.Render(icons.String(icons.IconHotspot)+" Hotspot") + "\n\n" +
-				m.spinner.View() + " Iniciando hotspot...",
+				m.spinner.View() + i18n.T(" Starting hotspot..."),
 		)
 	}
 
 	if m.state == hotspotStopping {
 		return theme.CardStyle.Render(
 			theme.CardTitleStyle.Render(icons.String(icons.IconHotspot)+" Hotspot") + "\n\n" +
-				m.spinner.View() + " Deteniendo hotspot...",
+				m.spinner.View() + i18n.T(" Stopping hotspot..."),
 		)
 	}
 
@@ -360,7 +360,7 @@ func (m HotspotModel) renderContent() string {
 			Width(50).
 			Render(
 				lipgloss.JoinVertical(lipgloss.Left,
-					theme.SuccessStyle.Render("●  Hotspot activo"),
+					theme.SuccessStyle.Render(i18n.T("●  Hotspot active")),
 					"",
 					theme.LabelStyle.Render("SSID:")+"  "+theme.ValueStyle.Render(m.status.SSID),
 					theme.LabelStyle.Render("Banda:")+"  "+theme.ValueStyle.Render(formatBand(m.status.Band)),
@@ -370,7 +370,7 @@ func (m HotspotModel) renderContent() string {
 			)
 
 		actions := lipgloss.NewStyle().Foreground(theme.ColorSubtle).Render(
-			"  Enter: Detener hotspot   r: Refrescar   Tab: Navegar",
+			i18n.T("  Enter: Stop hotspot   r: Refresh   Tab: Navigate"),
 		)
 
 		return title + "\n\n" + statusBox + "\n\n" + actions
@@ -416,20 +416,20 @@ func (m HotspotModel) renderContent() string {
 		Background(theme.ColorSecondary).
 		Foreground(lipgloss.Color("#FFFFFF")).
 		Padding(0, 3).
-		Render(icons.String(icons.IconHotspot) + " Iniciar Hotspot")
+		Render(icons.String(icons.IconHotspot) + i18n.T(" Start Hotspot"))
 	if m.focusField == 3 {
 		startBtn = lipgloss.NewStyle().
 			Background(theme.ColorPrimary).
 			Foreground(lipgloss.Color("#FFFFFF")).
 			Padding(0, 3).
-			Render(icons.String(icons.IconHotspot) + " Iniciar Hotspot")
+			Render(icons.String(icons.IconHotspot) + i18n.T(" Start Hotspot"))
 	}
 	fields = append(fields, startLabel+startBtn)
 
 	form := configBox.Render(lipgloss.JoinVertical(lipgloss.Left, fields...))
 
 	help := lipgloss.NewStyle().Foreground(theme.ColorSubtle).Render(
-		"  Tab/↓: Navegar  ←/→: Cambiar banda  Enter en Start: Iniciar  r: Refrescar",
+		"  Tab/↓: Navigate  ←/→: Cambiar banda  Enter en Start: Iniciar  r: Refresh",
 	)
 
 	var toast string

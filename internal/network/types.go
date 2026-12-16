@@ -14,7 +14,7 @@ type Client interface {
 	DeleteConnection(name string) error
 	GetConnectionPassword(name string) (string, error)
 	GetConnectionSettings(name string, settings ...string) (map[string]string, error)
-	ModifyConnection(name, setting, value string) error
+	ModifyConnection(name string, settings ...string) error
 	ConnectionUp(name string) error
 	ConnectionDown(name string) error
 	AddWiFiConnection(ssid, password string) error
