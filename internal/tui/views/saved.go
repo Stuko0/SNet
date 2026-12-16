@@ -406,7 +406,16 @@ func savedCard(contenido string) string {
 		Render(contenido)
 }
 
+func (m SavedModel) FiltroValor() string { return m.filtro.Valor() }
+
+func (m *SavedModel) SetEstadoIdle() { m.state = savedIdle }
+
+func (m SavedModel) AceptaTexto() bool {
+	return m.state == savedIdle && m.filtro.activo && m.filtro.input.Focused()
+}
+
 func (m SavedModel) View() string {
+
 	if m.state == savedLoading {
 		label := "Cargando conexiones..."
 		return savedCard(

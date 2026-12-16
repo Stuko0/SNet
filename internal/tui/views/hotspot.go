@@ -290,7 +290,15 @@ func (m HotspotModel) doStart() (HotspotModel, tea.Cmd) {
 	})
 }
 
+func (m HotspotModel) AceptaTexto() bool {
+	if m.status != nil && m.status.Active {
+		return false
+	}
+	return m.state == hotspotIdle && (m.focusField == 0 || m.focusField == 1)
+}
+
 func (m *HotspotModel) updateFocus() {
+
 	m.ssidInput.Blur()
 	m.passwordInput.Blur()
 	switch m.focusField {

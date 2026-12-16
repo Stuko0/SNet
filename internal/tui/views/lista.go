@@ -57,6 +57,8 @@ func (f *filtroLista) cerrar() {
 	f.input.Blur()
 }
 
+func (f filtroLista) Valor() string { return f.input.Value() }
+
 func (f filtroLista) consulta() string {
 	return strings.ToLower(strings.TrimSpace(f.input.Value()))
 }

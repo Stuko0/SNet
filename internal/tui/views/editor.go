@@ -483,5 +483,11 @@ func (m EditorModel) View() string {
 
 func (m EditorModel) Init() tea.Cmd { return nil }
 
-func (m EditorModel) IsDone() bool     { return m.state == editorDone || m.state == editorError }
+func (m EditorModel) IsDone() bool { return m.state == editorDone || m.state == editorError }
+func (m EditorModel) AceptaTexto() bool {
+	if m.state != editorEditing || len(m.fields) == 0 {
+		return false
+	}
+	return m.fields[m.focusIdx].Input.Focused()
+}
 func (m EditorModel) ConnName() string { return m.connName }

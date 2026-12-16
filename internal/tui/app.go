@@ -126,6 +126,9 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 
 		switch {
+		case m.activeViewAcceptsText():
+			break
+
 		case keyMatches(msg, Keys.Quit):
 			m.quitting = true
 			return m, nil
@@ -234,6 +237,20 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	}
 
 	return m, tea.Batch(cmds...)
+}
+
+func (m Model) activeViewAcceptsText() bool {
+	switch m.activeTab {
+	case 1:
+		return m.wifiList.AceptaTexto()
+	case 2:
+		return m.saved.AceptaTexto()
+	case 3:
+		return m.vpnList.AceptaTexto()
+	case 4:
+		return m.hotspot.AceptaTexto()
+	}
+	return false
 }
 
 func (m Model) helpBlocked() bool {

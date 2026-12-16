@@ -257,6 +257,19 @@ func (m WifiListModel) initiateConnection(ssid string) (WifiListModel, tea.Cmd) 
 
 func (m WifiListModel) IsPasswordState() bool { return m.state == wifiPassword }
 
+func NewWifiListPasswordFocusedForTest() WifiListModel {
+	m := NewWifiList()
+	m.state = wifiPassword
+	m.password.Focus()
+	return m
+}
+
+func (m WifiListModel) PasswordValor() string { return m.password.Value() }
+
+func (m WifiListModel) AceptaTexto() bool {
+	return m.state == wifiPassword && m.password.Focused()
+}
+
 func (m WifiListModel) getSelectedSSID() string {
 	if len(m.table.Rows()) == 0 {
 		return ""

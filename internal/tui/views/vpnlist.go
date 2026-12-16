@@ -204,6 +204,8 @@ func (m VPNListModel) IsAdding() bool {
 	return m.state == vpnAddType || m.state == vpnAddConfig || m.state == vpnConfirmAdd
 }
 
+func (m VPNListModel) AceptaTexto() bool { return m.state == vpnAddConfig }
+
 func (m VPNListModel) handleIdleKey(msg tea.KeyMsg) (VPNListModel, tea.Cmd) {
 	sel := m.getSelectedName()
 
