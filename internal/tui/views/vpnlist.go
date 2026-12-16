@@ -13,6 +13,8 @@ import (
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
+
+	"github.com/Stuko0/SNet/internal/i18n"
 )
 
 type vpnState int
@@ -57,11 +59,11 @@ func NewVPNList() VPNListModel {
 	return VPNListModel{
 		state:       vpnLoading,
 		spinner:     s,
-		addName:     newVPNInput("Nombre de la conexión VPN"),
+		addName:     newVPNInput(i18n.T("Nombre de la conexión VPN")),
 		addServer:   newVPNInput("Servidor (ej: vpn.example.com)"),
 		addPort:     newVPNInput("Puerto (ej: 1194)"),
 		addUser:     newVPNInput("Usuario"),
-		addPassword: newVPNPassword("Contraseña"),
+		addPassword: newVPNPassword(i18n.T("Contraseña")),
 		addIface:    newVPNInput("Interfaz (ej: wg0)"),
 		addConfig:   newVPNInput("Ruta al archivo .conf (opcional)"),
 	}
@@ -157,7 +159,7 @@ func (m VPNListModel) Update(msg tea.Msg) (VPNListModel, tea.Cmd) {
 			case "disconnect":
 				m.toast = icons.String(icons.IconCheck) + " VPN desconectada"
 			case "add":
-				m.toast = icons.String(icons.IconCheck) + " VPN añadida"
+				m.toast = icons.String(icons.IconCheck) + i18n.T(" VPN añadida")
 			}
 			m.toastErr = nil
 			return m, fetchVPNs
@@ -404,7 +406,7 @@ func (m VPNListModel) doAddVPN() (VPNListModel, tea.Cmd) {
 	name := m.addName.Value()
 	if name == "" {
 		m.toast = icons.String(icons.IconClose) + " El nombre es obligatorio"
-		m.toastErr = fmt.Errorf("nombre vacío")
+		m.toastErr = fmt.Errorf("%s", i18n.T("nombre vacío"))
 		m.state = vpnError
 		return m, nil
 	}
@@ -553,7 +555,7 @@ func (m VPNListModel) renderTableView() string {
 
 	var body string
 	if len(m.vpns) == 0 {
-		body = "\n  No hay VPNs configuradas.\n  Presiona Ctrl+n para añadir una."
+		body = i18n.T("\n  No hay VPNs configuradas.\n  Presiona Ctrl+n para añadir una.")
 	} else {
 		body = theme.TableStyle.Render(m.table.View())
 	}
@@ -578,8 +580,8 @@ func (m VPNListModel) renderAddType() string {
 		name string
 		desc string
 	}{
-		{"o", "OpenVPN", "Conexión estándar con servidor remoto"},
-		{"w", "WireGuard", "VPN moderna con claves públicas/privadas"},
+		{"o", "OpenVPN", i18n.T("Conexión estándar con servidor remoto")},
+		{"w", "WireGuard", i18n.T("VPN moderna con claves públicas/privadas")},
 		{"s", "SSTP", "Secure Socket Tunneling Protocol"},
 	}
 
@@ -645,7 +647,7 @@ func (m VPNListModel) renderAddConfig() string {
 	}
 
 	help := theme.OutputHintStyle.Render(
-		"  Tab/↓: Siguiente  Shift+Tab/↑: Anterior  Enter: Guardar (en el último campo)  Ctrl+s: Guardar  Esc: Cancelar",
+		i18n.T("  Tab/↓: Siguiente  Shift+Tab/↑: Anterior  Enter: Guardar (en el último campo)  Ctrl+s: Guardar  Esc: Cancelar"),
 	)
 
 	return theme.CardStyle.Render(

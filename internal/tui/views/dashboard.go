@@ -10,6 +10,8 @@ import (
 	"github.com/charmbracelet/bubbles/spinner"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
+
+	"github.com/Stuko0/SNet/internal/i18n"
 )
 
 type DashboardModel struct {
@@ -156,8 +158,8 @@ func (m DashboardModel) handleKey(msg tea.KeyMsg) (DashboardModel, tea.Cmd) {
 
 		device := m.dispositivoDesconectable()
 		if device == "" {
-			m.toast = "No hay una conexión activa para desconectar"
-			m.toastErr = fmt.Errorf("sin conexión activa")
+			m.toast = i18n.T("No hay una conexión activa para desconectar")
+			m.toastErr = fmt.Errorf("%s", i18n.T("sin conexión activa"))
 			return m, nil
 		}
 		m.busy = true
@@ -176,7 +178,7 @@ func (m DashboardModel) handleKey(msg tea.KeyMsg) (DashboardModel, tea.Cmd) {
 		if m.state == nil || m.state.ActiveType == "wifi" {
 
 			if *m.wifiEnabled {
-				m.toast = "Estás conectado por Wi-Fi. Desconectate primero (x) para apagar la radio."
+				m.toast = i18n.T("Estás conectado por Wi-Fi. Desconectate primero (x) para apagar la radio.")
 				m.toastErr = fmt.Errorf("wifi activo")
 				return m, nil
 			}
@@ -279,7 +281,7 @@ func (m DashboardModel) View() string {
 				theme.ValueStyle.Render(strings.Join(state.DNSServers, ", ")) + "\n"
 		}
 	} else {
-		content += theme.WarningStyle.Render("  No hay conexión activa") + "\n"
+		content += theme.WarningStyle.Render(i18n.T("  No hay conexión activa")) + "\n"
 	}
 
 	content += "\n" + theme.LabelStyle.Render("VPN activas:") + " "

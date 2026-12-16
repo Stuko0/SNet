@@ -11,6 +11,8 @@ import (
 	"github.com/charmbracelet/bubbles/table"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
+
+	"github.com/Stuko0/SNet/internal/i18n"
 )
 
 type savedState int
@@ -51,7 +53,7 @@ func NewSaved() SavedModel {
 	return SavedModel{
 		state:   savedLoading,
 		spinner: s,
-		filtro:  nuevoFiltro("Buscar conexión..."),
+		filtro:  nuevoFiltro(i18n.T("Buscar conexión...")),
 	}
 }
 
@@ -89,7 +91,7 @@ func deleteConnection(name string) tea.Msg {
 func fetchPassword(name string) tea.Msg {
 	pwd, err := network.GetConnectionPassword(name)
 	if err != nil || pwd == "" {
-		return connActionMsg{action: "password", name: name, err: fmt.Errorf("sin contraseña o no es WiFi")}
+		return connActionMsg{action: "password", name: name, err: fmt.Errorf("%s", i18n.T("sin contraseña o no es WiFi"))}
 	}
 	return connActionMsg{action: "password", name: name, pwd: pwd, err: nil}
 }
@@ -182,7 +184,7 @@ func (m SavedModel) Update(msg tea.Msg) (SavedModel, tea.Cmd) {
 						m.pwdMsg = icons.String(icons.IconClose) + " No se pudo copiar: " + err.Error()
 						m.pwdMsgErr = true
 					} else {
-						m.pwdMsg = icons.String(icons.IconCheck) + " Contraseña copiada al portapapeles"
+						m.pwdMsg = icons.String(icons.IconCheck) + i18n.T(" Contraseña copiada al portapapeles")
 						m.pwdMsgErr = false
 					}
 				}
@@ -455,17 +457,17 @@ func (m SavedModel) renderPasswordBox() string {
 	}
 
 	header := lipgloss.NewStyle().Foreground(theme.ColorPrimary).Bold(true).
-		Render(icons.String(icons.IconKey) + " Contraseña de " + nombre)
+		Render(icons.String(icons.IconKey) + i18n.T(" Contraseña de ") + nombre)
 
 	var body string
 	if m.password == "" {
-		body = theme.WarningStyle.Render("Sin contraseña guardada para esta conexión")
+		body = theme.WarningStyle.Render(i18n.T("Sin contraseña guardada para esta conexión"))
 	} else {
 
 		body = theme.ValueStyle.Render(wrapTexto(m.password, pwdBoxWidth-10))
 	}
 
-	hint := theme.OutputHintStyle.Render("  p: Ver contraseña   c: Copiar   Esc: Cerrar")
+	hint := theme.OutputHintStyle.Render(i18n.T("  p: Ver contraseña   c: Copiar   Esc: Cerrar"))
 	if m.pwdMsg != "" {
 		estilo := theme.SuccessStyle
 		if m.pwdMsgErr {
@@ -519,7 +521,7 @@ func (m SavedModel) renderTableView() string {
 	} else if m.conexionesVisibles() == 0 {
 
 		mensaje := lipgloss.NewStyle().Foreground(theme.ColorWarning).
-			Render("Ninguna conexión coincide con la búsqueda") + "\n" +
+			Render(i18n.T("Ninguna conexión coincide con la búsqueda")) + "\n" +
 			theme.OutputHintStyle.Render("Esc para limpiar el filtro")
 		body = "\n" + theme.TableStyle.Render(
 			lipgloss.Place(savedTableWidth, 3, lipgloss.Center, lipgloss.Center, mensaje))
@@ -527,12 +529,12 @@ func (m SavedModel) renderTableView() string {
 		body = "\n" + theme.TableStyle.Render(m.table.View())
 	}
 
-	helpText := "  ↑/↓: Navegar  Enter: Conectar  /: Buscar  s: Ordenar  e: Editar  d: Eliminar  p: Contraseña  r: Refrescar"
+	helpText := i18n.T("  ↑/↓: Navegar  Enter: Conectar  /: Buscar  s: Ordenar  e: Editar  d: Eliminar  p: Contraseña  r: Refrescar")
 	if m.filtro.activo {
-		helpText = "  Escribí para filtrar   Enter: Mantener filtro   Esc: Limpiar   ↑/↓: Navegar"
+		helpText = i18n.T("  Escribí para filtrar   Enter: Mantener filtro   Esc: Limpiar   ↑/↓: Navegar")
 	}
 	if m.state == savedShowingPwd {
-		helpText = "  ↑/↓: Navegar  p: Ver contraseña  c: Copiar  Esc: Cerrar el panel"
+		helpText = i18n.T("  ↑/↓: Navegar  p: Ver contraseña  c: Copiar  Esc: Cerrar el panel")
 	}
 	if m.state == savedConfirmDelete {
 		helpText = "  Enter/y: Confirmar  Esc/n: Cancelar"
@@ -567,9 +569,9 @@ func (m SavedModel) renderDeleteConfirm() string {
 		Width(50).
 		Render(
 			lipgloss.JoinVertical(lipgloss.Center,
-				lipgloss.NewStyle().Foreground(theme.ColorDanger).Bold(true).Render(icons.String(icons.IconTrash)+" Eliminar conexión"),
+				lipgloss.NewStyle().Foreground(theme.ColorDanger).Bold(true).Render(icons.String(icons.IconTrash)+i18n.T(" Eliminar conexión")),
 				"",
-				theme.ValueStyle.Render("¿Eliminar \""+sel+"\" de forma permanente?"),
+				theme.ValueStyle.Render(i18n.T("¿Eliminar \"")+sel+i18n.T("\" de forma permanente?")),
 				"",
 				theme.OutputHintStyle.Render("  Enter/y: Confirmar  Esc/n: Cancelar"),
 			),

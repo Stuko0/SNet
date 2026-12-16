@@ -10,6 +10,8 @@ import (
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
+
+	"github.com/Stuko0/SNet/internal/i18n"
 )
 
 type hotspotState int
@@ -50,7 +52,7 @@ func NewHotspot() HotspotModel {
 	ssid.Focus()
 
 	pwd := textinput.New()
-	pwd.Placeholder = "Mínimo 8 caracteres"
+	pwd.Placeholder = i18n.T("Mínimo 8 caracteres")
 	pwd.EchoMode = textinput.EchoPassword
 	pwd.EchoCharacter = '●'
 	pwd.CharLimit = 64
@@ -247,21 +249,21 @@ func (m HotspotModel) doStart() (HotspotModel, tea.Cmd) {
 
 	ssid := m.ssidInput.Value()
 	if ssid == "" {
-		m.toast = icons.String(icons.IconClose) + " El SSID no puede estar vacío"
-		m.toastErr = fmt.Errorf("SSID vacío")
+		m.toast = icons.String(icons.IconClose) + i18n.T(" El SSID no puede estar vacío")
+		m.toastErr = fmt.Errorf("%s", i18n.T("SSID vacío"))
 		m.state = hotspotError
 		return m, nil
 	}
 
 	pwd := m.passwordInput.Value()
 	if pwd == "" {
-		m.toast = icons.String(icons.IconClose) + " La contraseña es obligatoria"
-		m.toastErr = fmt.Errorf("password vacía")
+		m.toast = icons.String(icons.IconClose) + i18n.T(" La contraseña es obligatoria")
+		m.toastErr = fmt.Errorf("%s", i18n.T("password vacía"))
 		m.state = hotspotError
 		return m, nil
 	}
 	if len(pwd) < 8 {
-		m.toast = icons.String(icons.IconClose) + " La contraseña debe tener al menos 8 caracteres"
+		m.toast = icons.String(icons.IconClose) + i18n.T(" La contraseña debe tener al menos 8 caracteres")
 		m.toastErr = fmt.Errorf("password muy corta")
 		m.state = hotspotError
 		return m, nil
@@ -269,7 +271,7 @@ func (m HotspotModel) doStart() (HotspotModel, tea.Cmd) {
 
 	iface := network.GetHotspotIface()
 	if iface == "" {
-		m.toast = icons.String(icons.IconClose) + " No se encontró interfaz Wi-Fi"
+		m.toast = icons.String(icons.IconClose) + i18n.T(" No se encontró interfaz Wi-Fi")
 		m.toastErr = fmt.Errorf("sin interfaz Wi-Fi")
 		m.state = hotspotError
 		return m, nil

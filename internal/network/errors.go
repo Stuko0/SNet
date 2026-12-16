@@ -3,23 +3,24 @@ package network
 import (
 	"fmt"
 	"strings"
+
+	"github.com/Stuko0/SNet/internal/i18n"
 )
 
 const (
-	msgSinPermisos   = "Sin permisos para modificar la red. Agregá tu usuario al grupo 'network' o autenticate con polkit."
-	msgPwdIncorrecta = "Contraseña incorrecta o el método de seguridad de la red no coincide."
-	msgNoEncontrada  = "No se encontró la red o la conexión. Puede haberse alejado del alcance o haber sido eliminada."
-	msgTimeout       = "NetworkManager no respondió a tiempo. Reintentá o revisá el estado con 'nmcli general status'."
-	msgHardwareOcup  = "El adaptador Wi-Fi no puede hacer hotspot mientras está conectado a una red."
-	msgYaActiva      = "La conexión ya estaba activa."
-	msgSinNM         = "No se puede contactar a NetworkManager. Verificá que el servicio esté corriendo."
-	msgGenerico      = "NetworkManager rechazó la operación"
+	msgSinPermisos   = i18n.KeySinPermisos
+	msgPwdIncorrecta = i18n.KeyPwdIncorrecta
+	msgNoEncontrada  = i18n.KeyNoEncontrada
+	msgTimeout       = i18n.KeyTimeout
+	msgHardwareOcup  = i18n.KeyHardwareOcup
+	msgYaActiva      = i18n.KeyYaActiva
+	msgSinNM         = i18n.KeySinNM
+	msgGenerico      = i18n.KeyGenerico
 )
 
-const (
-	MsgTimeout = msgTimeout
-
-	MsgSinPermisos = msgSinPermisos
+var (
+	MsgTimeout     = i18n.T(msgTimeout)
+	MsgSinPermisos = i18n.T(msgSinPermisos)
 )
 
 func userMessage(err error) string {
@@ -33,7 +34,7 @@ func userMessage(err error) string {
 	}
 
 	if nerr.IsTimeout() {
-		return msgTimeout
+		return i18n.T(msgTimeout)
 	}
 
 	e := strings.ToLower(nerr.Stderr)
@@ -45,7 +46,7 @@ func userMessage(err error) string {
 		strings.Contains(e, "permission denied"),
 		strings.Contains(e, "could not create polkit"),
 		strings.Contains(e, "requires authentication"):
-		return msgSinPermisos
+		return i18n.T(msgSinPermisos)
 
 	case strings.Contains(e, "secrets were required"),
 		strings.Contains(e, "no secrets"),
@@ -54,41 +55,41 @@ func userMessage(err error) string {
 		strings.Contains(e, "802-1x"),
 		strings.Contains(e, "802.1x"),
 		strings.Contains(e, "psk"):
-		return msgPwdIncorrecta
+		return i18n.T(msgPwdIncorrecta)
 
 	case strings.Contains(e, "timeout"),
 		strings.Contains(e, "timed out"):
-		return msgTimeout
+		return i18n.T(msgTimeout)
 
 	case strings.Contains(e, "not found"),
 		strings.Contains(e, "no network with ssid"),
 		strings.Contains(e, "not in range"),
 		strings.Contains(e, "unknown connection"),
 		strings.Contains(e, "does not exist"):
-		return msgNoEncontrada
+		return i18n.T(msgNoEncontrada)
 
 	case strings.Contains(e, "not compatible with"),
 		strings.Contains(e, "device is busy"),
 		strings.Contains(e, "busy"),
 		strings.Contains(e, "ap mode"),
 		strings.Contains(e, "not supported"):
-		return msgHardwareOcup
+		return i18n.T(msgHardwareOcup)
 
 	case strings.Contains(e, "already active"),
 		strings.Contains(e, "already connected"):
-		return msgYaActiva
+		return i18n.T(msgYaActiva)
 
 	case strings.Contains(e, "could not connect to networkmanager"),
 		strings.Contains(e, "networkmanager is not running"),
 		strings.Contains(e, "is not available"):
-		return msgSinNM
+		return i18n.T(msgSinNM)
 	}
 
 	detalle := sanitizeStderr(nerr.Stderr)
 	if detalle == "" {
-		return msgGenerico
+		return i18n.T(msgGenerico)
 	}
-	return msgGenerico + ": " + detalle
+	return i18n.T(msgGenerico) + ": " + detalle
 }
 
 func sanitizeStderr(s string) string {

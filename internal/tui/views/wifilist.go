@@ -12,6 +12,8 @@ import (
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
+
+	"github.com/Stuko0/SNet/internal/i18n"
 )
 
 type wifiState int
@@ -43,7 +45,7 @@ func NewWifiList() WifiListModel {
 	s.Style = lipgloss.NewStyle().Foreground(theme.ColorPrimary)
 
 	ti := textinput.New()
-	ti.Placeholder = "Contraseña de la red"
+	ti.Placeholder = i18n.T("Contraseña de la red")
 	ti.EchoMode = textinput.EchoPassword
 	ti.EchoCharacter = '●'
 	ti.Focus()
@@ -237,7 +239,7 @@ func (m WifiListModel) initiateConnection(ssid string) (WifiListModel, tea.Cmd) 
 
 			m.state = wifiPassword
 			m.password = textinput.New()
-			m.password.Placeholder = "Contraseña de " + ssid
+			m.password.Placeholder = i18n.T("Contraseña de ") + ssid
 			m.password.EchoMode = textinput.EchoPassword
 			m.password.EchoCharacter = '●'
 			m.password.Focus()
@@ -333,14 +335,14 @@ func (m WifiListModel) renderPasswordView() string {
 				return "Ocultar"
 			}
 			return "Mostrar"
-		}() + " contraseña",
+		}() + i18n.T(" contraseña"),
 	)
 
 	input := m.password.View()
 
 	if m.showPassword && m.password.Value() != "" {
 		input += "\n" + lipgloss.NewStyle().Foreground(theme.ColorWarning).Render(
-			"  Contraseña: "+m.password.Value(),
+			i18n.T("  Contraseña: ")+m.password.Value(),
 		)
 	}
 
@@ -383,7 +385,7 @@ func buildTable(networks []network.WiFiNetwork) table.Model {
 	columns := []table.Column{
 		{Title: "SSID", Width: 28},
 		{Title: "Seguridad", Width: 10},
-		{Title: "Señal", Width: 10},
+		{Title: i18n.T("Señal"), Width: 10},
 		{Title: "Frec", Width: 8},
 		{Title: "", Width: 4},
 	}

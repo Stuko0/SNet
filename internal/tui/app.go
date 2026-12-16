@@ -13,6 +13,8 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/Stuko0/SNet/internal/icons"
+
+	"github.com/Stuko0/SNet/internal/i18n"
 )
 
 const (
@@ -387,7 +389,7 @@ func (m Model) renderQuitConfirm() string {
 		Width(40).
 		Render(
 			lipgloss.JoinVertical(lipgloss.Center,
-				lipgloss.NewStyle().Foreground(theme.ColorDanger).Bold(true).Render("¿Salir de SNet?"),
+				lipgloss.NewStyle().Foreground(theme.ColorDanger).Bold(true).Render(i18n.T("¿Salir de SNet?")),
 				"",
 				"Presiona "+keyStyle("Ctrl+q")+" para confirmar",
 				"o cualquier otra tecla para cancelar.",
@@ -444,7 +446,7 @@ func renderFooter(quitting bool, showHelp bool, activeTab int, ancho int) string
 			{"s", "Ordenar"},
 			{"e", "Editar"},
 			{"d", "Eliminar"},
-			{"p", "Contraseña"},
+			{"p", i18n.T("Contraseña")},
 			{"r", "Refrescar"},
 			{"?", "Ayuda"},
 		}
@@ -505,7 +507,7 @@ func renderHelp(width, height int) string {
 		lipgloss.JoinVertical(lipgloss.Left,
 			lipgloss.NewStyle().Foreground(theme.ColorPrimary).Bold(true).Render("Ayuda de SNet"),
 			"",
-			"  Navegación:",
+			i18n.T("  Navegación:"),
 			helpRow("Tab / Shift+Tab", "Cambiar entre vistas"),
 			helpRow("↑ / ↓ / k / j", "Navegar listas"),
 			helpRow("Enter", "Seleccionar / conectar"),
@@ -514,17 +516,17 @@ func renderHelp(width, height int) string {
 			helpRow("r", "Refrescar estado / escanear"),
 			helpRow("/", "Buscar en la lista (Esc limpia)"),
 			helpRow("s", "Cambiar el orden de la lista"),
-			helpRow("x", "Desconectar la conexión activa (Estado)"),
+			helpRow("x", i18n.T("Desconectar la conexión activa (Estado)")),
 			helpRow("w", "Encender/apagar la radio Wi-Fi (Estado)"),
-			helpRow("e", "Editar conexión"),
-			helpRow("d", "Eliminar conexión"),
-			helpRow("p", "Ver contraseña guardada (Wi-Fi)"),
-			helpRow("c", "Copiar la contraseña mostrada"),
+			helpRow("e", i18n.T("Editar conexión")),
+			helpRow("d", i18n.T("Eliminar conexión")),
+			helpRow("p", i18n.T("Ver contraseña guardada (Wi-Fi)")),
+			helpRow("c", i18n.T("Copiar la contraseña mostrada")),
 			helpRow("Ctrl+n", "Nuevo (red / VPN / hotspot)"),
 			"",
 			"  Notas:",
-			helpRow("Guardadas", "con 'e' se abre el editor de la conexión"),
-			helpRow("VPN", "Enter avanza campo; en el último, crea (Ctrl+s siempre)"),
+			helpRow("Guardadas", i18n.T("con 'e' se abre el editor de la conexión")),
+			helpRow("VPN", i18n.T("Enter avanza campo; en el último, crea (Ctrl+s siempre)")),
 			helpRow("Hotspot", "←/→ cambia la banda; requiere 8+ caracteres"),
 			"",
 			"  General:",

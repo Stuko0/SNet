@@ -49,6 +49,13 @@ Download the latest binary from the [Releases page](https://github.com/Stuko0/SN
 snet
 ```
 
+The interface language follows the operating system locale (`LC_ALL`, `LC_MESSAGES`, `LANG`, then `LANGUAGE`). Spanish locales (`es_*`) select Spanish; any other locale selects English. To force a language for a single run:
+
+```bash
+LC_ALL=en_US.UTF-8 snet   # English
+LC_ALL=es_ES.UTF-8 snet   # Español
+```
+
 ### Keybindings
 
 | Key              | Action                |
@@ -72,6 +79,8 @@ SNet/
 │       └── main.go              # Application entry point
 ├── internal/
 │   ├── config/                  # Persistent configuration (TOML)
+│   ├── i18n/                    # Locale detection and translations
+│   ├── icons/                   # Nerd Font icon constants
 │   ├── network/                 # NetworkManager interaction layer
 │   │   ├── types.go             # Domain types + Client interface
 │   │   ├── nmcli.go             # nmcli command execution & parsing

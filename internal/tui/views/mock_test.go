@@ -7,6 +7,8 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/Stuko0/SNet/internal/network"
+
+	"github.com/Stuko0/SNet/internal/i18n"
 )
 
 func conMock(t *testing.T) *network.MockClient {
@@ -62,7 +64,7 @@ func TestVistaSavedErrorDelMockSeTraduce(t *testing.T) {
 	if m.state != savedError {
 		t.Errorf("estado = %v, se esperaba savedError", m.state)
 	}
-	if !contiene(m.toast, "Sin permisos") {
+	if !contiene(m.toast, i18n.T("Sin permisos")) {
 		t.Errorf("el error no se tradujo: %q", m.toast)
 	}
 }

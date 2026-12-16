@@ -6,6 +6,8 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/Stuko0/SNet/internal/network"
+
+	"github.com/Stuko0/SNet/internal/i18n"
 )
 
 func connsDePrueba() []network.Connection {
@@ -199,7 +201,7 @@ func TestFiltroSinCoincidenciasSeDistingueDeListaVacia(t *testing.T) {
 		t.Fatalf("se esperaban 0 coincidencias, hay %d", got)
 	}
 	v := m.View()
-	if !contiene(v, "Ninguna conexión coincide") {
+	if !contiene(v, i18n.T("Ninguna conexión coincide con la búsqueda")) {
 		t.Error("debería avisar que el filtro no matchea, no que no hay conexiones")
 	}
 	if contiene(v, "No hay conexiones guardadas") {

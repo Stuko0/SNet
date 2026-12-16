@@ -4,6 +4,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/Stuko0/SNet/internal/i18n"
 )
 
 func TestNmcliErrorNoFiltraSecretos(t *testing.T) {
@@ -61,7 +63,7 @@ func TestRedactArgsOcultaValoresSensibles(t *testing.T) {
 	}
 	for _, c := range casos {
 		got := redactArgs(c.args)
-		if got != c.want {
+		if got != i18n.T(c.want) {
 			t.Errorf("redactArgs(%v) = %q, se esperaba %q", c.args, got, c.want)
 		}
 		if strings.Contains(got, "hunter2") || strings.Contains(got, "secreto") {
@@ -89,7 +91,7 @@ func TestUserMessageTraduceLosErroresConocidos(t *testing.T) {
 	for _, c := range casos {
 		err := &NmcliError{Args: []string{"x"}, Stderr: c.stderr}
 		got := userMessage(err)
-		if got != c.want {
+		if got != i18n.T(c.want) {
 			t.Errorf("stderr %q\n  got  %q\n  want %q", c.stderr, got, c.want)
 		}
 
@@ -105,7 +107,7 @@ func TestUserMessageTimeoutTienePrioridad(t *testing.T) {
 		Timeout: 5 * time.Second,
 		Stderr:  "algo irrelevante",
 	}
-	if got := userMessage(err); got != msgTimeout {
+	if got := userMessage(err); got != i18n.T(msgTimeout) {
 		t.Errorf("userMessage() = %q, se esperaba el mensaje de timeout", got)
 	}
 	if msg := err.Error(); strings.Contains(msg, "hunter2") {

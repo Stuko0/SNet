@@ -10,13 +10,15 @@ import (
 	"github.com/Stuko0/SNet/internal/tui"
 
 	tea "github.com/charmbracelet/bubbletea"
+
+	"github.com/Stuko0/SNet/internal/i18n"
 )
 
 func main() {
 
 	if !commandExists("nmcli") {
-		fmt.Fprintln(os.Stderr, "Error: nmcli no está instalado.")
-		fmt.Fprintln(os.Stderr, "Instálalo con: sudo dnf install NetworkManager-cli")
+		fmt.Fprintln(os.Stderr, i18n.T("Error: nmcli no está instalado."))
+		fmt.Fprintln(os.Stderr, i18n.T("Instálalo con: sudo dnf install NetworkManager-cli"))
 		os.Exit(1)
 	}
 
@@ -42,7 +44,7 @@ func main() {
 	if _, err := p.Run(); err != nil {
 
 		escribirConfig()
-		fmt.Fprintf(os.Stderr, "Error al ejecutar SNet: %v\n", err)
+		fmt.Fprintf(os.Stderr, i18n.T("Error al ejecutar SNet: %v\n"), err)
 		os.Exit(1)
 	}
 	escribirConfig()

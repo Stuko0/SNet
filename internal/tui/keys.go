@@ -1,6 +1,10 @@
 package tui
 
-import "github.com/charmbracelet/bubbles/key"
+import (
+	"github.com/charmbracelet/bubbles/key"
+
+	"github.com/Stuko0/SNet/internal/i18n"
+)
 
 type KeyMap struct {
 	Quit     key.Binding
@@ -33,11 +37,11 @@ var Keys = KeyMap{
 	),
 	Tab: key.NewBinding(
 		key.WithKeys("tab"),
-		key.WithHelp("Tab", "Siguiente pestaña"),
+		key.WithHelp("Tab", i18n.T("Siguiente pestaña")),
 	),
 	ShiftTab: key.NewBinding(
 		key.WithKeys("shift+tab"),
-		key.WithHelp("Shift+Tab", "Pestaña anterior"),
+		key.WithHelp("Shift+Tab", i18n.T("Pestaña anterior")),
 	),
 	Enter: key.NewBinding(
 		key.WithKeys("enter"),

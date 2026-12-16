@@ -11,6 +11,8 @@ import (
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
+
+	"github.com/Stuko0/SNet/internal/i18n"
 )
 
 type editorState int
@@ -100,7 +102,7 @@ func buildFields(connType string) []Field {
 		{
 			Label:   "Nombre",
 			Setting: "connection.id",
-			Input:   newInput("Nombre de la conexión", false),
+			Input:   newInput(i18n.T("Nombre de la conexión"), false),
 		},
 	}
 
@@ -113,9 +115,9 @@ func buildFields(connType string) []Field {
 				Input:   newInput("SSID de la red", false),
 			},
 			Field{
-				Label:   "Contraseña",
+				Label:   i18n.T("Contraseña"),
 				Setting: "802-11-wireless-security.psk",
-				Input:   newInput("Contraseña WiFi", true),
+				Input:   newInput(i18n.T("Contraseña WiFi"), true),
 			},
 		)
 	case "ethernet":
@@ -144,9 +146,9 @@ func buildFields(connType string) []Field {
 				Input:   newInput("Usuario VPN", false),
 			},
 			Field{
-				Label:   "Contraseña",
+				Label:   i18n.T("Contraseña"),
 				Setting: "vpn.secrets",
-				Input:   newInput("Contraseña VPN", true),
+				Input:   newInput(i18n.T("Contraseña VPN"), true),
 			},
 		)
 	case "wireguard":
@@ -170,9 +172,9 @@ func buildFields(connType string) []Field {
 				Input:   newInput("Usuario SSTP", false),
 			},
 			Field{
-				Label:   "Contraseña",
+				Label:   i18n.T("Contraseña"),
 				Setting: "vpn.secrets",
-				Input:   newInput("Contraseña SSTP", true),
+				Input:   newInput(i18n.T("Contraseña SSTP"), true),
 			},
 		)
 	}
@@ -181,7 +183,7 @@ func buildFields(connType string) []Field {
 		Field{
 			Label:   "IPv4 (manual)",
 			Setting: "ipv4.addresses",
-			Input:   newInput("IP/Máscara (ej: 192.168.1.100/24)", false),
+			Input:   newInput(i18n.T("IP/Máscara (ej: 192.168.1.100/24)"), false),
 		},
 		Field{
 			Label:   "Gateway",
@@ -197,7 +199,7 @@ func buildFields(connType string) []Field {
 		Field{
 			Label:   "IPv6 (manual)",
 			Setting: "ipv6.addresses",
-			Input:   newInput("IPv6/Máscara (ej: 2001:db8::5/64)", false),
+			Input:   newInput(i18n.T("IPv6/Máscara (ej: 2001:db8::5/64)"), false),
 		},
 		Field{
 			Label:   "IPv6 Gateway",
@@ -430,7 +432,7 @@ func (m EditorModel) View() string {
 	if m.state == editorLoading {
 		return theme.CardStyle.Render(
 			theme.CardTitleStyle.Render(icons.String(icons.IconSaved)+" Cargando: "+m.connName) + "\n\n" +
-				m.spinner.View() + " Cargando configuración actual...",
+				m.spinner.View() + i18n.T(" Cargando configuración actual..."),
 		)
 	}
 
@@ -457,7 +459,7 @@ func (m EditorModel) View() string {
 	}
 
 	help := lipgloss.NewStyle().Foreground(theme.ColorSubtle).Render(
-		"  Tab/↓: Siguiente  Shift+Tab/↑: Anterior  Enter en último campo: Guardar  Esc: Volver",
+		i18n.T("  Tab/↓: Siguiente  Shift+Tab/↑: Anterior  Enter en último campo: Guardar  Esc: Volver"),
 	)
 
 	var toast string
