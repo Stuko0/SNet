@@ -10,14 +10,18 @@
 
 Built with [Bubble Tea](https://github.com/charmbracelet/bubbletea) and [Lipgloss](https://github.com/charmbracelet/lipgloss), SNet lets you scan Wi-Fi networks, manage saved connections, configure VPNs, and control hotspots — all from your terminal.
 
+## Terminal font
+
+The interface uses icons from [Nerd Fonts](https://www.nerdfonts.com/) via [go-nf](https://github.com/lrstanley/go-nf). Install a Nerd Font patched font (for example FiraCode Nerd Font or Hack Nerd Font) and select it in your terminal emulator to render icons correctly.
+
 ## Features
 
-- 📡 **Dashboard** — Real-time network status: connectivity, IP, gateway, DNS, signal strength
-- 📶 **Wi-Fi Manager** — Scan networks, see signal strength & security, connect with password
-- 💾 **Saved Connections** — View, edit, and delete known networks
-- 🔒 **VPN Manager** — List, add, connect/disconnect VPNs (OpenVPN, WireGuard, L2TP, SSTP)
-- 🔥 **Hotspot** — Create and control Wi-Fi hotspots with custom SSID & password
-- 🎨 **Beautiful TUI** — Tabbed navigation, color-coded status, responsive layout
+- **Dashboard** — Real-time network status: connectivity, IP, gateway, DNS, signal strength
+- **Wi-Fi Manager** — Scan networks, see signal strength & security, connect with password
+- **Saved Connections** — View, edit, and delete known networks
+- **VPN Manager** — List, add, connect/disconnect VPNs (OpenVPN, WireGuard, L2TP, SSTP)
+- **Hotspot** — Create and control Wi-Fi hotspots with custom SSID & password
+- **Beautiful TUI** — Tabbed navigation, color-coded status, responsive layout
 
 ## Installation
 
@@ -118,4 +122,4 @@ Apache 2.0 — see [LICENSE](LICENSE).
 
 ---
 
-Built with ❤️ by [Stuko0](https://github.com/Stuko0)
+Built by [Stuko0](https://github.com/Stuko0)

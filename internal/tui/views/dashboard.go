@@ -2,6 +2,7 @@ package views
 
 import (
 	"fmt"
+	"github.com/Stuko0/SNet/internal/icons"
 	"github.com/Stuko0/SNet/internal/network"
 	"github.com/Stuko0/SNet/internal/tui/theme"
 	"strings"
@@ -11,21 +12,17 @@ import (
 	"github.com/charmbracelet/lipgloss"
 )
 
-// DashboardModel es el modelo de la vista de estado
 type DashboardModel struct {
 	state   *network.NetworkState
 	err     error
 	loading bool
 	spinner spinner.Model
 
-	// wifiEnabled refleja el estado de la radio Wi-Fi. Es nil cuando todavía no
-	// se consultó, para poder distinguir "apagado" de "no sé".
 	wifiEnabled *bool
 
-	// toast de la última acción (desconectar / radio), con su error si falló.
 	toast    string
 	toastErr error
-	// busy mientras hay una acción en curso, para ignorar teclas repetidas.
+
 	busy bool
 }
 
@@ -47,22 +44,19 @@ func (m DashboardModel) Init() tea.Cmd {
 	)
 }
 
-// Messages
 type stateMsg struct {
 	state *network.NetworkState
 	err   error
 }
 
-// wifiRadioMsg transporta el estado de la radio Wi-Fi.
 type wifiRadioMsg struct {
 	enabled bool
 	err     error
 }
 
-// dashboardActionMsg es el resultado de desconectar o de togglear la radio.
 type dashboardActionMsg struct {
-	accion string // "disconnect", "radio-on", "radio-off"
-	nombre string // dispositivo o interfaz afectada
+	accion string
+	nombre string
 	err    error
 }
 
@@ -75,13 +69,11 @@ func fetchWiFiRadio() tea.Msg {
 	return wifiRadioMsg{enabled: network.IsWiFiEnabled()}
 }
 
-// disconnectDevice baja la conexión activa del dispositivo indicado.
 func disconnectDevice(device string) tea.Msg {
 	err := network.Disconnect(device)
 	return dashboardActionMsg{accion: "disconnect", nombre: device, err: err}
 }
 
-// toggleWiFiRadio apaga o enciende la radio Wi-Fi.
 func toggleWiFiRadio(habilitar bool) tea.Msg {
 	err := network.RadioToggleWiFi(habilitar)
 	accion := "radio-off"
@@ -125,7 +117,7 @@ func (m DashboardModel) Update(msg tea.Msg) (DashboardModel, tea.Cmd) {
 		switch msg.accion {
 		case "disconnect":
 			m.toast = "Desconectado de " + msg.nombre
-			// Refrescar para que el panel refleje la desconexión.
+
 			m.loading = true
 			return m, fetchState
 		case "radio-on":
@@ -154,12 +146,6 @@ func (m DashboardModel) Update(msg tea.Msg) (DashboardModel, tea.Cmd) {
 	}
 }
 
-// handleKey procesa las acciones propias del dashboard: desconectar la conexión
-// activa y encender/apagar la radio Wi-Fi.
-//
-// Antes estas dos operaciones existían en la capa network pero no tenían forma
-// de invocarse desde la TUI, así que el usuario sólo podía desconectarse desde
-// nmcli.
 func (m DashboardModel) handleKey(msg tea.KeyMsg) (DashboardModel, tea.Cmd) {
 	if m.loading || m.busy {
 		return m, nil
@@ -167,7 +153,7 @@ func (m DashboardModel) handleKey(msg tea.KeyMsg) (DashboardModel, tea.Cmd) {
 
 	switch msg.String() {
 	case "x":
-		// Desconectar el dispositivo activo.
+
 		device := m.dispositivoDesconectable()
 		if device == "" {
 			m.toast = "No hay una conexión activa para desconectar"
@@ -182,14 +168,13 @@ func (m DashboardModel) handleKey(msg tea.KeyMsg) (DashboardModel, tea.Cmd) {
 		})
 
 	case "w":
-		// Toggle de la radio Wi-Fi.
+
 		if m.wifiEnabled == nil {
-			// Todavía no sabemos el estado: consultarlo primero.
+
 			return m, fetchWiFiRadio
 		}
 		if m.state == nil || m.state.ActiveType == "wifi" {
-			// Apagar la radio estando conectado por Wi-Fi corta la conexión:
-			// se avisa en vez de hacerlo a ciegas.
+
 			if *m.wifiEnabled {
 				m.toast = "Estás conectado por Wi-Fi. Desconectate primero (x) para apagar la radio."
 				m.toastErr = fmt.Errorf("wifi activo")
@@ -208,8 +193,6 @@ func (m DashboardModel) handleKey(msg tea.KeyMsg) (DashboardModel, tea.Cmd) {
 	return m, nil
 }
 
-// dispositivoDesconectable devuelve el dispositivo de la conexión activa, o ""
-// si no hay nada que desconectar.
 func (m DashboardModel) dispositivoDesconectable() string {
 	if m.state == nil {
 		return ""
@@ -220,14 +203,14 @@ func (m DashboardModel) dispositivoDesconectable() string {
 func (m DashboardModel) View() string {
 	if m.loading {
 		return theme.CardStyle.Render(
-			theme.CardTitleStyle.Render("󰣺 Estado de Red") + "\n\n" +
+			theme.CardTitleStyle.Render(icons.String(icons.IconNetwork)+" Estado de Red") + "\n\n" +
 				m.spinner.View() + " Obteniendo estado...",
 		)
 	}
 
 	if m.err != nil {
 		return theme.CardStyle.Render(
-			theme.CardTitleStyle.Render("󰣺 Estado de Red") + "\n\n" +
+			theme.CardTitleStyle.Render(icons.String(icons.IconNetwork)+" Estado de Red") + "\n\n" +
 				theme.ErrorStyle.Render("Error al obtener estado: "+msgError(m.err)),
 		)
 	}
@@ -237,7 +220,6 @@ func (m DashboardModel) View() string {
 		state = &network.NetworkState{}
 	}
 
-	// Estado de conectividad con icono
 	var statusIcon, statusText string
 	switch state.Connectivity {
 	case network.ConnectivityFull:
@@ -254,7 +236,6 @@ func (m DashboardModel) View() string {
 		statusText = "Desconocido"
 	}
 
-	// Barras de señal Wi-Fi
 	var signalBars string
 	if state.ActiveType == "wifi" {
 		bars := ""
@@ -274,7 +255,6 @@ func (m DashboardModel) View() string {
 		ipDisplay = ipDisplay[:idx]
 	}
 
-	// Panel de estado principal
 	var content string
 	content += fmt.Sprintf("%s  %s\n", statusIcon, theme.ValueStyle.Render(statusText))
 	content += "\n"
@@ -310,13 +290,12 @@ func (m DashboardModel) View() string {
 		}
 		content += strings.Join(vpnList, ", ") + "\n"
 	} else {
-		content += theme.ValueStyle.Render("❌ Ninguna") + "\n"
+		content += theme.ValueStyle.Render(icons.String(icons.IconClose)+" Ninguna") + "\n"
 	}
 
 	content += "\n" + theme.LabelStyle.Render("Dispositivo:") + " " +
 		theme.ValueStyle.Render(state.ActiveDevice) + "\n"
 
-	// Estado de la radio Wi-Fi: antes no se mostraba ni se podía cambiar.
 	if m.wifiEnabled != nil {
 		estado := theme.SuccessStyle.Render("activado")
 		if !*m.wifiEnabled {
@@ -325,24 +304,23 @@ func (m DashboardModel) View() string {
 		content += theme.LabelStyle.Render("Radio Wi-Fi:") + " " + estado + "\n"
 	}
 
-	// Atajos propios de esta vista.
 	content += "\n" + theme.OutputHintStyle.Render(
 		"  x: Desconectar   w: Encender/apagar Wi-Fi   r: Refrescar")
 
 	var toast string
 	if m.toast != "" {
 		estilo := theme.SuccessStyle
-		icono := "✓"
+		icono := icons.String(icons.IconCheck)
 		if m.toastErr != nil {
 			estilo = theme.ErrorStyle
-			icono = "✗"
+			icono = icons.String(icons.IconClose)
 		}
 		toast = "\n" + theme.ToastStyle.Render(
 			estilo.Render(icono+" "+wrapTexto(m.toast, innerWidth-6)))
 	}
 
 	return theme.CardStyle.Render(
-		theme.CardTitleStyle.Render("󰣺 Estado de Red") + "\n" +
+		theme.CardTitleStyle.Render(icons.String(icons.IconNetwork)+" Estado de Red") + "\n" +
 			content + toast,
 	)
 }
@@ -350,14 +328,14 @@ func (m DashboardModel) View() string {
 func deviceIcon(t string) string {
 	switch t {
 	case "wifi":
-		return "󰤨"
+		return icons.String(icons.IconWifi)
 	case "ethernet":
-		return "🔌"
+		return icons.String(icons.IconPlug)
 	case "tun":
-		return "󰒄"
+		return icons.String(icons.IconVPN)
 	case "bridge":
-		return "🔗"
+		return icons.String(icons.IconLink)
 	default:
-		return "🔧"
+		return icons.String(icons.IconWrench)
 	}
 }

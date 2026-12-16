@@ -3,6 +3,7 @@ package views
 import (
 	"strings"
 
+	"github.com/Stuko0/SNet/internal/icons"
 	"github.com/Stuko0/SNet/internal/network"
 	"github.com/Stuko0/SNet/internal/tui/theme"
 
@@ -12,7 +13,6 @@ import (
 	"github.com/charmbracelet/lipgloss"
 )
 
-// Estados del editor
 type editorState int
 
 const (
@@ -23,14 +23,12 @@ const (
 	editorError
 )
 
-// Field representa un campo del formulario de edición
 type Field struct {
 	Label   string
-	Setting string // nombre del setting nmcli (ej: "802-11-wireless-security.psk")
+	Setting string
 	Input   textinput.Model
 }
 
-// EditorModel es un formulario genérico para editar conexiones
 type EditorModel struct {
 	state    editorState
 	connName string
@@ -42,13 +40,11 @@ type EditorModel struct {
 	toastErr error
 }
 
-// editorSettingsMsg transporta las propiedades cargadas desde nmcli
 type editorSettingsMsg struct {
 	values map[string]string
 	err    error
 }
 
-// settingsToLoad devuelve las propiedades de nmcli que se deben precargar según el tipo
 func settingsToLoad(connType string) []string {
 	settings := []string{"connection.id"}
 	switch connType {
@@ -61,8 +57,7 @@ func settingsToLoad(connType string) []string {
 	case "wireguard":
 		settings = append(settings, "connection.interface-name")
 	}
-	// Se incluye el método (auto/manual) además de los valores: sin él no se
-	// puede distinguir "sin IP fija" de "IP pendiente de cargar".
+
 	settings = append(settings,
 		"ipv4.method", "ipv4.addresses", "ipv4.gateway", "ipv4.dns",
 		"ipv6.method", "ipv6.addresses", "ipv6.gateway", "ipv6.dns",
@@ -71,7 +66,6 @@ func settingsToLoad(connType string) []string {
 	return settings
 }
 
-// NewEditor crea un editor para una conexión específica
 func NewEditor(connName, connType string) EditorModel {
 	s := spinner.New()
 	s.Spinner = spinner.Dot
@@ -86,7 +80,6 @@ func NewEditor(connName, connType string) EditorModel {
 	}
 }
 
-// LoadCmd returns a command that fetches current connection settings from nmcli.
 func (m EditorModel) LoadCmd() tea.Cmd {
 	return tea.Batch(
 		m.spinner.Tick,
@@ -94,7 +87,7 @@ func (m EditorModel) LoadCmd() tea.Cmd {
 			settings := settingsToLoad(m.connType)
 			vals, err := network.GetConnectionSettings(m.connName, settings...)
 			if err != nil {
-				// Si falla la carga, igual mostramos el editor vacío
+
 				return editorSettingsMsg{values: nil, err: err}
 			}
 			return editorSettingsMsg{values: vals}
@@ -102,7 +95,6 @@ func (m EditorModel) LoadCmd() tea.Cmd {
 	)
 }
 
-// buildFields genera los campos según el tipo de conexión
 func buildFields(connType string) []Field {
 	fields := []Field{
 		{
@@ -201,8 +193,7 @@ func buildFields(connType string) []Field {
 			Setting: "ipv4.dns",
 			Input:   newInput("DNS (ej: 1.1.1.1,8.8.8.8)", false),
 		},
-		// IPv6: sin esto no se podía configurar una red v6, que es la brecha
-		// que separa un gestor "útil" de uno "completo".
+
 		Field{
 			Label:   "IPv6 (manual)",
 			Setting: "ipv6.addresses",
@@ -219,8 +210,7 @@ func buildFields(connType string) []Field {
 			Input:   newInput("DNS v6 (ej: 2606:4700:4700::1111)", false),
 		},
 		Field{
-			// "Rutas" y no "Rutas estáticas": LabelStyle mide 14 columnas y un
-			// label más largo se parte en dos líneas, descuadrando el form.
+
 			Label:   "Rutas",
 			Setting: "ipv4.routes",
 			Input:   newInput("Rutas (ej: 10.0.0.0/8 192.168.1.254)", false),
@@ -235,8 +225,6 @@ func buildFields(connType string) []Field {
 	return fields
 }
 
-// setFieldValues rellena los campos del formulario con los valores cargados.
-// Los settings vpn.data y vpn.secrets necesitan parseo especial.
 func setFieldValues(fields []Field, values map[string]string) {
 	if values == nil {
 		return
@@ -247,16 +235,14 @@ func setFieldValues(fields []Field, values map[string]string) {
 			continue
 		}
 
-		// Parseo especial para vpn.data (formato "key1=val1,key2=val2,...")
 		if f.Setting == "vpn.data" {
-			// Intentar extraer el valor correspondiente según la etiqueta del campo
+
 			val = extractVPNDataValue(val, f.Label)
 			if val == "" {
 				continue
 			}
 		}
 
-		// vpn.secrets puede venir como "password=valor"
 		if f.Setting == "vpn.secrets" {
 			if strings.HasPrefix(val, "password=") {
 				val = strings.TrimPrefix(val, "password=")
@@ -267,7 +253,6 @@ func setFieldValues(fields []Field, values map[string]string) {
 	}
 }
 
-// extractVPNDataValue parsea "remote=host,port=1194,connection-type=password" y extrae el valor según label
 func extractVPNDataValue(data, label string) string {
 	if data == "" {
 		return ""
@@ -311,20 +296,13 @@ type editorSaveMsg struct {
 	err error
 }
 
-// saveConnection aplica los campos del formulario a la conexión.
-//
-// Los campos se guardan uno por uno, pero algunos dependen de otro: nmcli
-// rechaza `ipv6.addresses` si el método sigue en `auto`, y lo mismo con IPv4.
-// Por eso primero se resuelven los métodos y después el resto.
 func saveConnection(name string, fields []Field) tea.Msg {
-	// Índice por setting para poder consultar dependencias.
+
 	valores := make(map[string]string, len(fields))
 	for _, f := range fields {
 		valores[f.Setting] = f.Input.Value()
 	}
 
-	// Si hay direcciones IPv4/IPv6 manuales, el método debe ser `manual`
-	// (si no nmcli falla), y si se limpian vuelve a `auto`.
 	dependencias := []struct {
 		addrs  string
 		metodo string
@@ -348,7 +326,7 @@ func saveConnection(name string, fields []Field) tea.Msg {
 		if val == "" {
 			continue
 		}
-		// Para vpn.secrets hay que empaquetar como "password=valor"
+
 		setting := f.Setting
 		if setting == "vpn.secrets" {
 			val = "password=" + val
@@ -380,8 +358,7 @@ func (m EditorModel) Update(msg tea.Msg) (EditorModel, tea.Cmd) {
 			m.toastErr = msg.err
 		} else {
 			m.state = editorDone
-			// Sin el "✓": renderToast/View ya anteponen el icono según el
-			// resultado, y si no quedaba duplicado ("✓ ✓ Cambios guardados").
+
 			m.toast = "Cambios guardados en " + m.connName
 			m.toastErr = nil
 		}
@@ -452,19 +429,19 @@ func (m *EditorModel) updateFocus() {
 func (m EditorModel) View() string {
 	if m.state == editorLoading {
 		return theme.CardStyle.Render(
-			theme.CardTitleStyle.Render("󰆓 Cargando: "+m.connName) + "\n\n" +
+			theme.CardTitleStyle.Render(icons.String(icons.IconSaved)+" Cargando: "+m.connName) + "\n\n" +
 				m.spinner.View() + " Cargando configuración actual...",
 		)
 	}
 
 	if m.state == editorSaving {
 		return theme.CardStyle.Render(
-			theme.CardTitleStyle.Render("󰆓 Editando: "+m.connName) + "\n\n" +
+			theme.CardTitleStyle.Render(icons.String(icons.IconSaved)+" Editando: "+m.connName) + "\n\n" +
 				"Guardando cambios...",
 		)
 	}
 
-	title := theme.CardTitleStyle.Render("✏️  Editando: " + m.connName)
+	title := theme.CardTitleStyle.Render(icons.String(icons.IconEdit) + "  Editando: " + m.connName)
 
 	var fieldsView []string
 	for i, f := range m.fields {
@@ -486,10 +463,10 @@ func (m EditorModel) View() string {
 	var toast string
 	if m.state == editorDone || m.state == editorError {
 		style := theme.SuccessStyle
-		icon := "✓"
+		icon := icons.String(icons.IconCheck)
 		if m.toastErr != nil {
 			style = theme.ErrorStyle
-			icon = "✗"
+			icon = icons.String(icons.IconClose)
 		}
 		toast = "\n" + theme.ToastStyle.Render(style.Render(icon+" "+m.toast))
 	}
@@ -502,9 +479,7 @@ func (m EditorModel) View() string {
 	)
 }
 
-// Init se usa para arrancar la carga asíncrona al integrarse en el modelo ppal
 func (m EditorModel) Init() tea.Cmd { return nil }
 
-// Helpers públicos para cerrar el editor
 func (m EditorModel) IsDone() bool     { return m.state == editorDone || m.state == editorError }
 func (m EditorModel) ConnName() string { return m.connName }

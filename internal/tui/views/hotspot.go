@@ -2,6 +2,7 @@ package views
 
 import (
 	"fmt"
+	"github.com/Stuko0/SNet/internal/icons"
 	"github.com/Stuko0/SNet/internal/network"
 	"github.com/Stuko0/SNet/internal/tui/theme"
 
@@ -11,29 +12,26 @@ import (
 	"github.com/charmbracelet/lipgloss"
 )
 
-// Estados del hotspot
 type hotspotState int
 
 const (
-	hotspotIdle     hotspotState = iota
-	hotspotScanning              // obteniendo estado actual
-	hotspotStarting              // iniciando hotspot
-	hotspotStopping              // deteniendo hotspot
+	hotspotIdle hotspotState = iota
+	hotspotScanning
+	hotspotStarting
+	hotspotStopping
 	hotspotDone
 	hotspotError
 )
 
-// HotspotModel controla la creación y gestión del hotspot
 type HotspotModel struct {
 	state   hotspotState
 	status  *network.HotspotConfig
 	spinner spinner.Model
 
-	// Campos del formulario (solo visibles si hotspot inactivo)
 	ssidInput     textinput.Model
 	passwordInput textinput.Model
-	band          string // "bg" o "a"
-	focusField    int    // 0=SSID, 1=Password, 2=Band, 3=Start
+	band          string
+	focusField    int
 
 	err      error
 	toast    string
@@ -78,7 +76,7 @@ type hotspotStatusMsg struct {
 }
 
 type hotspotActionResultMsg struct {
-	action string // "start", "stop"
+	action string
 	err    error
 }
 
@@ -129,11 +127,11 @@ func (m HotspotModel) Update(msg tea.Msg) (HotspotModel, tea.Cmd) {
 			m.state = hotspotDone
 			m.toastErr = nil
 			if msg.action == "start" {
-				m.toast = "✓ Hotspot iniciado"
+				m.toast = icons.String(icons.IconCheck) + " Hotspot iniciado"
 
 				return m, fetchHotspotStatus
 			} else {
-				m.toast = "✓ Hotspot detenido"
+				m.toast = icons.String(icons.IconCheck) + " Hotspot detenido"
 				m.status = &network.HotspotConfig{Active: false}
 			}
 		}
@@ -167,9 +165,6 @@ func (m HotspotModel) Update(msg tea.Msg) (HotspotModel, tea.Cmd) {
 	return m, nil
 }
 
-// focusFieldCount devuelve cuántos controles tiene el formulario (SSID,
-// password, banda y botón de inicio). Con hotspot activo solo se puede
-// navegar por los dos primeros; el resto no recibe foco.
 func (m HotspotModel) focusFieldCount() int {
 	if m.status != nil && m.status.Active {
 		return 2
@@ -180,9 +175,7 @@ func (m HotspotModel) focusFieldCount() int {
 func (m HotspotModel) handleKey(msg tea.KeyMsg) (HotspotModel, tea.Cmd) {
 	switch msg.String() {
 	case "tab", "down":
-		// Con el hotspot activo el foco se queda en los dos campos editables:
-		// el toggle de banda y el botón "Iniciar" reventaban el layout de la
-		// tarjeta activa (que no los dibuja).
+
 		if m.status != nil && m.status.Active {
 			return m, nil
 		}
@@ -254,7 +247,7 @@ func (m HotspotModel) doStart() (HotspotModel, tea.Cmd) {
 
 	ssid := m.ssidInput.Value()
 	if ssid == "" {
-		m.toast = "✗ El SSID no puede estar vacío"
+		m.toast = icons.String(icons.IconClose) + " El SSID no puede estar vacío"
 		m.toastErr = fmt.Errorf("SSID vacío")
 		m.state = hotspotError
 		return m, nil
@@ -262,13 +255,13 @@ func (m HotspotModel) doStart() (HotspotModel, tea.Cmd) {
 
 	pwd := m.passwordInput.Value()
 	if pwd == "" {
-		m.toast = "✗ La contraseña es obligatoria"
+		m.toast = icons.String(icons.IconClose) + " La contraseña es obligatoria"
 		m.toastErr = fmt.Errorf("password vacía")
 		m.state = hotspotError
 		return m, nil
 	}
 	if len(pwd) < 8 {
-		m.toast = "✗ La contraseña debe tener al menos 8 caracteres"
+		m.toast = icons.String(icons.IconClose) + " La contraseña debe tener al menos 8 caracteres"
 		m.toastErr = fmt.Errorf("password muy corta")
 		m.state = hotspotError
 		return m, nil
@@ -276,7 +269,7 @@ func (m HotspotModel) doStart() (HotspotModel, tea.Cmd) {
 
 	iface := network.GetHotspotIface()
 	if iface == "" {
-		m.toast = "✗ No se encontró interfaz Wi-Fi"
+		m.toast = icons.String(icons.IconClose) + " No se encontró interfaz Wi-Fi"
 		m.toastErr = fmt.Errorf("sin interfaz Wi-Fi")
 		m.state = hotspotError
 		return m, nil
@@ -324,21 +317,21 @@ func (m HotspotModel) updateFocusedField(msg tea.KeyMsg) (HotspotModel, tea.Cmd)
 func (m HotspotModel) View() string {
 	if m.state == hotspotScanning {
 		return theme.CardStyle.Render(
-			theme.CardTitleStyle.Render("󰈀 Hotspot") + "\n\n" +
+			theme.CardTitleStyle.Render(icons.String(icons.IconHotspot)+" Hotspot") + "\n\n" +
 				m.spinner.View() + " Verificando estado...",
 		)
 	}
 
 	if m.state == hotspotStarting {
 		return theme.CardStyle.Render(
-			theme.CardTitleStyle.Render("󰈀 Hotspot") + "\n\n" +
+			theme.CardTitleStyle.Render(icons.String(icons.IconHotspot)+" Hotspot") + "\n\n" +
 				m.spinner.View() + " Iniciando hotspot...",
 		)
 	}
 
 	if m.state == hotspotStopping {
 		return theme.CardStyle.Render(
-			theme.CardTitleStyle.Render("󰈀 Hotspot") + "\n\n" +
+			theme.CardTitleStyle.Render(icons.String(icons.IconHotspot)+" Hotspot") + "\n\n" +
 				m.spinner.View() + " Deteniendo hotspot...",
 		)
 	}
@@ -347,7 +340,7 @@ func (m HotspotModel) View() string {
 }
 
 func (m HotspotModel) renderContent() string {
-	title := theme.CardTitleStyle.Render("󰈀 Hotspot")
+	title := theme.CardTitleStyle.Render(icons.String(icons.IconHotspot) + " Hotspot")
 
 	if m.status != nil && m.status.Active {
 		statusBox := lipgloss.NewStyle().
@@ -413,13 +406,13 @@ func (m HotspotModel) renderContent() string {
 		Background(theme.ColorSecondary).
 		Foreground(lipgloss.Color("#FFFFFF")).
 		Padding(0, 3).
-		Render("󰈀 Iniciar Hotspot")
+		Render(icons.String(icons.IconHotspot) + " Iniciar Hotspot")
 	if m.focusField == 3 {
 		startBtn = lipgloss.NewStyle().
 			Background(theme.ColorPrimary).
 			Foreground(lipgloss.Color("#FFFFFF")).
 			Padding(0, 3).
-			Render("󰈀 Iniciar Hotspot")
+			Render(icons.String(icons.IconHotspot) + " Iniciar Hotspot")
 	}
 	fields = append(fields, startLabel+startBtn)
 
@@ -432,10 +425,10 @@ func (m HotspotModel) renderContent() string {
 	var toast string
 	if m.state == hotspotDone || m.state == hotspotError {
 		style := theme.SuccessStyle
-		icon := "✓"
+		icon := icons.String(icons.IconCheck)
 		if m.toastErr != nil {
 			style = theme.ErrorStyle
-			icon = "✗"
+			icon = icons.String(icons.IconClose)
 		}
 		toast = "\n" + theme.ToastStyle.Render(style.Render(icon+" "+m.toast))
 	}

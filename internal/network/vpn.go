@@ -4,7 +4,6 @@ import (
 	"fmt"
 )
 
-// VPNAuthType representa el tipo de autenticación VPN
 type VPNAuthType string
 
 const (
@@ -13,7 +12,6 @@ const (
 	VPNAuthStaticKey VPNAuthType = "static-key"
 )
 
-// AddOpenVPNConnection crea una nueva conexión OpenVPN.
 func (c *NmcliClient) AddOpenVPNConnection(name, remote, port, username, password string) error {
 	if remote == "" {
 		return fmt.Errorf("el servidor remoto es obligatorio")
@@ -51,7 +49,6 @@ func (c *NmcliClient) AddOpenVPNConnection(name, remote, port, username, passwor
 	return nil
 }
 
-// AddWireGuardConnection crea una nueva conexión WireGuard.
 func (c *NmcliClient) AddWireGuardConnection(name, iface, configFile string) error {
 	args := []string{
 		"connection", "add",
@@ -72,7 +69,6 @@ func (c *NmcliClient) AddWireGuardConnection(name, iface, configFile string) err
 	return nil
 }
 
-// AddSSTPConnection crea una nueva conexión SSTP (usada comúnmente en Fedora).
 func (c *NmcliClient) AddSSTPConnection(name, server, username, password string) error {
 	args := []string{
 		"connection", "add",
@@ -101,7 +97,6 @@ func (c *NmcliClient) AddSSTPConnection(name, server, username, password string)
 	return nil
 }
 
-// GetVPNStatus retorna información detallada de una VPN activa.
 func (c *NmcliClient) GetVPNStatus(name string) (string, error) {
 	out, err := runCmd("-t", "-f", "GENERAL.STATE,IP4.ADDRESS", "connection", "show", name)
 	if err != nil {
@@ -110,7 +105,6 @@ func (c *NmcliClient) GetVPNStatus(name string) (string, error) {
 	return out, nil
 }
 
-// ListVPNTypes retorna los tipos de VPN soportados.
 func ListVPNTypes() []string {
 	types := []string{"openvpn", "wireguard", "sstp", "l2tp", "pptp"}
 	return types

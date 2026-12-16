@@ -6,8 +6,6 @@ import (
 	"time"
 )
 
-// TestNmcliErrorNoFiltraSecretos es el test central de la fase: el mensaje de
-// error nunca debe contener la contraseña ni el comando completo.
 func TestNmcliErrorNoFiltraSecretos(t *testing.T) {
 	casos := []struct {
 		desc string
@@ -33,8 +31,6 @@ func TestNmcliErrorNoFiltraSecretos(t *testing.T) {
 	}
 }
 
-// TestRedactArgsOcultaValoresSensibles: el log de depuración conserva el
-// contexto pero tapa el secreto.
 func TestRedactArgsOcultaValoresSensibles(t *testing.T) {
 	casos := []struct {
 		args []string
@@ -49,12 +45,12 @@ func TestRedactArgsOcultaValoresSensibles(t *testing.T) {
 			"connection modify x 802-11-wireless-security.psk ****",
 		},
 		{
-			// vpn.secrets es la CLAVE; el valor es el secreto completo.
+
 			[]string{"connection", "modify", "x", "vpn.secrets", "password=hunter2"},
 			"connection modify x vpn.secrets ****",
 		},
 		{
-			// Un valor embebido como argumento único sí conserva la etiqueta.
+
 			[]string{"connection", "modify", "x", "password=hunter2"},
 			"connection modify x password=****",
 		},
@@ -74,8 +70,6 @@ func TestRedactArgsOcultaValoresSensibles(t *testing.T) {
 	}
 }
 
-// TestUserMessageTraduceLosErroresConocidos: cada clase de fallo de nmcli debe
-// dar un mensaje en español y accionable.
 func TestUserMessageTraduceLosErroresConocidos(t *testing.T) {
 	casos := []struct {
 		stderr string
@@ -98,15 +92,13 @@ func TestUserMessageTraduceLosErroresConocidos(t *testing.T) {
 		if got != c.want {
 			t.Errorf("stderr %q\n  got  %q\n  want %q", c.stderr, got, c.want)
 		}
-		// Todos los mensajes conocidos deben estar en español.
+
 		if strings.Contains(got, "Error:") {
 			t.Errorf("stderr %q: el mensaje conserva el prefijo en inglés: %q", c.stderr, got)
 		}
 	}
 }
 
-// TestUserMessageTimeoutTienePrioridad: un error con deadline agotado se
-// reporta como timeout aunque el stderr diga otra cosa.
 func TestUserMessageTimeoutTienePrioridad(t *testing.T) {
 	err := &NmcliError{
 		Args:    []string{"device", "wifi", "connect", "Casa", "password", "hunter2"},
@@ -121,8 +113,6 @@ func TestUserMessageTimeoutTienePrioridad(t *testing.T) {
 	}
 }
 
-// TestUserMessageDesconocidoNoExponeArgumentos: un stderr no reconocido se
-// muestra recortado pero sin argumentos.
 func TestUserMessageDesconocidoNoExponeArgumentos(t *testing.T) {
 	err := &NmcliError{
 		Args:   []string{"device", "wifi", "connect", "Casa", "password", "hunter2"},
@@ -140,24 +130,22 @@ func TestUserMessageDesconocidoNoExponeArgumentos(t *testing.T) {
 	}
 }
 
-// TestSanitizeStderrRecorta: no dejar que un stderr gigante rompa la UI.
 func TestSanitizeStderrRecorta(t *testing.T) {
 	largo := strings.Repeat("x", 500)
 	got := sanitizeStderr(largo)
-	// Se mide en runas (no bytes): la elipsis ocupa 3 bytes en UTF-8.
+
 	if n := len([]rune(got)); n != 160 {
 		t.Errorf("sanitizeStderr devolvió %d runas, se esperaban 160", n)
 	}
 	if !strings.HasSuffix(got, "…") {
 		t.Errorf("se esperaba elipsis, got %q", got)
 	}
-	// Los espacios múltiples se colapsan.
+
 	if got := sanitizeStderr("a  \n b\t\tc"); got != "a b c" {
 		t.Errorf("sanitizeStderr no colapsó espacios: %q", got)
 	}
 }
 
-// TestDebugConservaContexto: para depurar sí queremos el comando, redactado.
 func TestDebugConservaContexto(t *testing.T) {
 	err := &NmcliError{
 		Args:     []string{"device", "wifi", "connect", "Casa", "password", "hunter2"},

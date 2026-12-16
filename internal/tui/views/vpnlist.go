@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/Stuko0/SNet/internal/icons"
 	"github.com/Stuko0/SNet/internal/network"
 	"github.com/Stuko0/SNet/internal/tui/theme"
 
@@ -14,7 +15,6 @@ import (
 	"github.com/charmbracelet/lipgloss"
 )
 
-// Estados del gestor VPN
 type vpnState int
 
 const (
@@ -22,14 +22,13 @@ const (
 	vpnIdle
 	vpnConnecting
 	vpnDisconnecting
-	vpnAddType   // seleccionar tipo de VPN a añadir
-	vpnAddConfig // configurar nueva VPN
+	vpnAddType
+	vpnAddConfig
 	vpnConfirmAdd
 	vpnDone
 	vpnError
 )
 
-// VPNListModel gestiona las conexiones VPN
 type VPNListModel struct {
 	state    vpnState
 	vpns     []network.VPNConnection
@@ -39,8 +38,7 @@ type VPNListModel struct {
 	toastErr error
 	err      error
 
-	// Estado para añadir VPN
-	addType     string // "openvpn", "wireguard", "sstp"
+	addType     string
 	addField    int
 	addName     textinput.Model
 	addServer   textinput.Model
@@ -48,7 +46,7 @@ type VPNListModel struct {
 	addUser     textinput.Model
 	addPassword textinput.Model
 	addIface    textinput.Model
-	addConfig   textinput.Model // ruta a archivo config (WireGuard)
+	addConfig   textinput.Model
 }
 
 func NewVPNList() VPNListModel {
@@ -155,11 +153,11 @@ func (m VPNListModel) Update(msg tea.Msg) (VPNListModel, tea.Cmd) {
 		} else {
 			switch msg.action {
 			case "connect":
-				m.toast = "✓ VPN conectada"
+				m.toast = icons.String(icons.IconCheck) + " VPN conectada"
 			case "disconnect":
-				m.toast = "✓ VPN desconectada"
+				m.toast = icons.String(icons.IconCheck) + " VPN desconectada"
 			case "add":
-				m.toast = "✓ VPN añadida"
+				m.toast = icons.String(icons.IconCheck) + " VPN añadida"
 			}
 			m.toastErr = nil
 			return m, fetchVPNs
@@ -200,7 +198,6 @@ func (m VPNListModel) Update(msg tea.Msg) (VPNListModel, tea.Cmd) {
 	return m, nil
 }
 
-// IsAdding informa si el usuario está dentro del asistente de nueva VPN.
 func (m VPNListModel) IsAdding() bool {
 	return m.state == vpnAddType || m.state == vpnAddConfig || m.state == vpnConfirmAdd
 }
@@ -308,8 +305,7 @@ func (m VPNListModel) handleAddConfigKey(msg tea.KeyMsg) (VPNListModel, tea.Cmd)
 		return m, nil
 
 	case "enter":
-		// Enter avanza; en el último campo guarda (antes guardaba desde el
-		// primer campo y creaba VPNs a medio llenar).
+
 		if m.addField == m.addFieldCount()-1 {
 			return m.doAddVPN()
 		}
@@ -407,18 +403,16 @@ func (m VPNListModel) updateAddField(msg tea.KeyMsg) (VPNListModel, tea.Cmd) {
 func (m VPNListModel) doAddVPN() (VPNListModel, tea.Cmd) {
 	name := m.addName.Value()
 	if name == "" {
-		m.toast = "✗ El nombre es obligatorio"
+		m.toast = icons.String(icons.IconClose) + " El nombre es obligatorio"
 		m.toastErr = fmt.Errorf("nombre vacío")
 		m.state = vpnError
 		return m, nil
 	}
 
-	// Pedir confirmación: creaba la VPN con Enter sin revisar lo tipeado.
 	m.state = vpnConfirmAdd
 	return m, nil
 }
 
-// handleAddConfirmKey confirma o cancela la creación de la VPN.
 func (m VPNListModel) handleAddConfirmKey(msg tea.KeyMsg) (VPNListModel, tea.Cmd) {
 	switch msg.String() {
 	case "enter", "y":
@@ -439,7 +433,6 @@ func (m VPNListModel) handleAddConfirmKey(msg tea.KeyMsg) (VPNListModel, tea.Cmd
 	return m, nil
 }
 
-// renderAddConfirm resume la configuración a crear y pide confirmación.
 func (m VPNListModel) renderAddConfirm() string {
 	fila := func(label, valor string) string {
 		if valor == "" {
@@ -481,7 +474,7 @@ func (m VPNListModel) renderAddConfirm() string {
 		Render(
 			lipgloss.JoinVertical(lipgloss.Left,
 				lipgloss.NewStyle().Foreground(theme.ColorPrimary).Bold(true).
-					Render("󰒄 Crear VPN "+fmt.Sprintf("(%s)", m.addType)),
+					Render(icons.String(icons.IconVPN)+" Crear VPN "+fmt.Sprintf("(%s)", m.addType)),
 				"",
 				lipgloss.JoinVertical(lipgloss.Left, filas...),
 				"",
@@ -526,17 +519,17 @@ func (m VPNListModel) View() string {
 	switch m.state {
 	case vpnLoading:
 		return theme.CardStyle.Render(
-			theme.CardTitleStyle.Render("󰒄 VPN") + "\n\n" +
+			theme.CardTitleStyle.Render(icons.String(icons.IconVPN)+" VPN") + "\n\n" +
 				m.spinner.View() + " Cargando VPNs...",
 		)
 	case vpnConnecting:
 		return theme.CardStyle.Render(
-			theme.CardTitleStyle.Render("󰒄 VPN") + "\n\n" +
+			theme.CardTitleStyle.Render(icons.String(icons.IconVPN)+" VPN") + "\n\n" +
 				m.spinner.View() + " Conectando VPN...",
 		)
 	case vpnDisconnecting:
 		return theme.CardStyle.Render(
-			theme.CardTitleStyle.Render("󰒄 VPN") + "\n\n" +
+			theme.CardTitleStyle.Render(icons.String(icons.IconVPN)+" VPN") + "\n\n" +
 				m.spinner.View() + " Desconectando VPN...",
 		)
 	case vpnAddType:
@@ -555,7 +548,7 @@ func (m VPNListModel) View() string {
 }
 
 func (m VPNListModel) renderTableView() string {
-	title := theme.CardTitleStyle.Render("󰒄 VPN")
+	title := theme.CardTitleStyle.Render(icons.String(icons.IconVPN) + " VPN")
 	stats := fmt.Sprintf("  %d VPNs configuradas", len(m.vpns))
 
 	var body string
@@ -578,7 +571,7 @@ func (m VPNListModel) renderTableView() string {
 }
 
 func (m VPNListModel) renderAddType() string {
-	title := theme.CardTitleStyle.Render("󰒄 Nueva VPN")
+	title := theme.CardTitleStyle.Render(icons.String(icons.IconVPN) + " Nueva VPN")
 
 	types := []struct {
 		key  string
@@ -611,16 +604,13 @@ func (m VPNListModel) renderAddType() string {
 
 func (m VPNListModel) renderAddConfig() string {
 	title := theme.CardTitleStyle.Render(
-		fmt.Sprintf("󰒄 Configurar %s", m.addType),
+		icons.String(icons.IconVPN) + fmt.Sprintf(" Configurar %s", m.addType),
 	)
 
 	var fields []string
 
 	addField := func(label, cursor string, input textinput.Model) {
-		// Se compone la fila completa y recién después se colorea el cursor:
-		// antes el ▸ se renderizaba y luego se concatenaba texto, así que en
-		// cuanto el valor pasaba de ~52 columnas el estilo se cerraba y el
-		// cursor dejaba de pintarse (el foco "desaparecía").
+
 		row := cursor + "  " + theme.LabelStyle.Render(label) + " " + input.View()
 		if cursor == "▸" {
 			row = cortarPorAncho(row, 72)
@@ -667,10 +657,10 @@ func (m VPNListModel) renderAddConfig() string {
 
 func (m VPNListModel) renderToast() string {
 	style := theme.SuccessStyle
-	icon := "✓"
+	icon := icons.String(icons.IconCheck)
 	if m.toastErr != nil {
 		style = theme.ErrorStyle
-		icon = "✗"
+		icon = icons.String(icons.IconClose)
 	}
 	return theme.ToastStyle.Render(style.Render(icon + " " + m.toast))
 }

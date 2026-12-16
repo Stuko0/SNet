@@ -6,13 +6,11 @@ import (
 	"testing"
 )
 
-// conHomeTemporal aísla la config en un HOME temporal y devuelve la ruta del
-// archivo que se crearía.
 func conHomeTemporal(t *testing.T) string {
 	t.Helper()
 	tmpDir := t.TempDir()
 	t.Setenv("HOME", tmpDir)
-	t.Setenv("XDG_CONFIG_HOME", "") // que UserConfigDir use HOME
+	t.Setenv("XDG_CONFIG_HOME", "")
 	return filepath.Join(tmpDir, ".config", "nmtui", "config.toml")
 }
 
@@ -55,7 +53,6 @@ func TestSaveYLoadRoundtrip(t *testing.T) {
 	}
 }
 
-// TestLoadConfigCorruptaNoRompe: un TOML inválido no debe impedir arrancar.
 func TestLoadConfigCorruptaNoRompe(t *testing.T) {
 	path := conHomeTemporal(t)
 	if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
@@ -74,8 +71,6 @@ func TestLoadConfigCorruptaNoRompe(t *testing.T) {
 	}
 }
 
-// TestNormalizeCorrigeValoresInvalidos: una pestaña fuera de rango no debe
-// dejar la app en una vista inexistente.
 func TestNormalizeCorrigeValoresInvalidos(t *testing.T) {
 	casos := []struct {
 		desc string
@@ -102,7 +97,6 @@ func TestNormalizeCorrigeValoresInvalidos(t *testing.T) {
 	}
 }
 
-// TestSaveEsAtomico: no debe quedar un .tmp colgado tras guardar.
 func TestSaveEsAtomico(t *testing.T) {
 	path := conHomeTemporal(t)
 	if err := SaveConfig(Default()); err != nil {
@@ -113,13 +107,11 @@ func TestSaveEsAtomico(t *testing.T) {
 	}
 }
 
-// TestNumTabsCoincideConLasVistas: si se agrega una pestaña hay que actualizar
-// NumTabs, o LastTab se normalizaría siempre a 0.
 func TestNumTabsEsPositivo(t *testing.T) {
 	if NumTabs <= 0 {
 		t.Fatal("NumTabs debe ser positivo")
 	}
-	// El índice máximo guardable debe ser válido tras normalize.
+
 	cfg := Config{LastTab: NumTabs - 1}
 	cfg.normalize()
 	if cfg.LastTab != NumTabs-1 {

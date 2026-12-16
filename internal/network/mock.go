@@ -5,17 +5,9 @@ import (
 	"sync"
 )
 
-// MockClient es un Client en memoria para tests.
-//
-// Permite testear las vistas sin tocar nmcli ni la red real, que es lo que
-// hacía que los tests de UI dependieran de la máquina donde corrían.
-//
-// Todos los campos de resultado y los errores son configurables; las llamadas
-// se registran para poder verificar qué pidió la UI.
 type MockClient struct {
 	mu sync.Mutex
 
-	// Resultados a devolver.
 	Connectivity  ConnectivityStatus
 	ActiveState   *NetworkState
 	StateErr      error
@@ -34,7 +26,6 @@ type MockClient struct {
 	HotspotIface  string
 	GeneralStatus string
 
-	// Errores de las operaciones de escritura.
 	ConnectErr error
 	DeleteErr  error
 	ModifyErr  error
@@ -43,18 +34,15 @@ type MockClient struct {
 	AddWiFiErr error
 	AddVPNErr  error
 
-	// Llamadas registradas, en orden.
 	Llamadas []string
 }
 
-// nuevaLlamada registra una llamada (protegida por mutex).
 func (m *MockClient) anotar(s string) {
 	m.mu.Lock()
 	m.Llamadas = append(m.Llamadas, s)
 	m.mu.Unlock()
 }
 
-// LlamadasCon devuelve las llamadas que contienen el texto dado.
 func (m *MockClient) LlamadasCon(sub string) []string {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -67,7 +55,6 @@ func (m *MockClient) LlamadasCon(sub string) []string {
 	return out
 }
 
-// UltimaLlamada devuelve la última llamada registrada, o "".
 func (m *MockClient) UltimaLlamada() string {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -77,7 +64,6 @@ func (m *MockClient) UltimaLlamada() string {
 	return m.Llamadas[len(m.Llamadas)-1]
 }
 
-// Reset limpia las llamadas registradas (no los resultados configurados).
 func (m *MockClient) Reset() {
 	m.mu.Lock()
 	m.Llamadas = nil
@@ -139,7 +125,7 @@ func (m *MockClient) GetVPNs() ([]VPNConnection, error) {
 }
 
 func (m *MockClient) ConnectToWiFi(ssid, password string) error {
-	// La contraseña NO se registra: los tests verifican que no se filtre.
+
 	m.anotar("connect wifi " + ssid)
 	return m.ConnectErr
 }
@@ -234,5 +220,4 @@ func (m *MockClient) AddSSTPConnection(name, server, username, password string) 
 	return m.AddVPNErr
 }
 
-// Compilar falla si MockClient deja de cumplir la interfaz.
 var _ Client = (*MockClient)(nil)

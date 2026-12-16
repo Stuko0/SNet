@@ -2,7 +2,6 @@ package tui
 
 import "github.com/charmbracelet/bubbles/key"
 
-// KeyMap define todas las teclas de la aplicación
 type KeyMap struct {
 	Quit     key.Binding
 	Help     key.Binding
@@ -74,7 +73,6 @@ var Keys = KeyMap{
 	),
 }
 
-// FullHelp returns all keybindings for the help screen
 func (k KeyMap) FullHelp() []key.Binding {
 	return []key.Binding{
 		k.Tab, k.ShiftTab, k.Enter, k.Escape,

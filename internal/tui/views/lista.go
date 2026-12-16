@@ -7,14 +7,13 @@ import (
 	"github.com/charmbracelet/bubbles/textinput"
 )
 
-// ordenLista representa el criterio de orden activo.
 type ordenLista int
 
 const (
-	ordenNatural ordenLista = iota // como lo devuelve nmcli
+	ordenNatural ordenLista = iota
 	ordenNombre
 	ordenTipo
-	ordenEstado // activas primero
+	ordenEstado
 )
 
 func (o ordenLista) String() string {
@@ -30,17 +29,10 @@ func (o ordenLista) String() string {
 	}
 }
 
-// siguiente cicla al próximo criterio.
 func (o ordenLista) siguiente() ordenLista {
 	return (o + 1) % 4
 }
 
-// filtroLista es el estado de búsqueda de una lista: el input de texto más la
-// consulta ya aplicada.
-//
-// Existe para no duplicar la lógica entre Guardadas y Wi-Fi: las listas con
-// muchas entradas (34 conexiones en una máquina real) eran imposibles de
-// navegar sin filtrar.
 type filtroLista struct {
 	activo bool
 	input  textinput.Model
@@ -54,29 +46,23 @@ func nuevoFiltro(placeholder string) filtroLista {
 	return filtroLista{input: ti}
 }
 
-// abrir activa el modo búsqueda y enfoca el input.
 func (f *filtroLista) abrir() {
 	f.activo = true
 	f.input.Focus()
 }
 
-// cerrar desactiva el modo búsqueda y limpia el texto.
 func (f *filtroLista) cerrar() {
 	f.activo = false
 	f.input.SetValue("")
 	f.input.Blur()
 }
 
-// consulta devuelve el texto buscado, normalizado (minúsculas, sin espacios).
 func (f filtroLista) consulta() string {
 	return strings.ToLower(strings.TrimSpace(f.input.Value()))
 }
 
-// vacio informa si no hay nada que filtrar.
 func (f filtroLista) vacio() bool { return f.consulta() == "" }
 
-// coincide informa si alguno de los campos contiene la consulta. Con la
-// consulta vacía todo coincide.
 func (f filtroLista) coincide(campos ...string) bool {
 	q := f.consulta()
 	if q == "" {
@@ -90,10 +76,6 @@ func (f filtroLista) coincide(campos ...string) bool {
 	return false
 }
 
-// filtrarYOrdenar aplica el filtro y el orden a una lista genérica.
-//
-// `campos` extrae los textos comparables de un elemento, `ordenar` aplica el
-// criterio (recibe el índice del criterio para poder elegir la clave).
 func filtrarYOrdenar[T any](
 	items []T,
 	f filtroLista,
@@ -115,8 +97,6 @@ func filtrarYOrdenar[T any](
 	return out
 }
 
-// indicadorFiltro devuelve el texto a mostrar en el encabezado de la tabla
-// cuando hay un filtro activo, o "" si no hay nada que informar.
 func indicadorFiltro(f filtroLista, mostrados, total int) string {
 	if f.vacio() {
 		return ""
@@ -124,7 +104,6 @@ func indicadorFiltro(f filtroLista, mostrados, total int) string {
 	return " · " + itoa(mostrados) + "/" + itoa(total) + " coinciden"
 }
 
-// itoa evita importar strconv sólo para esto.
 func itoa(n int) string {
 	if n == 0 {
 		return "0"

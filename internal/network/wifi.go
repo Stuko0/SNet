@@ -5,9 +5,6 @@ import (
 	"sync"
 )
 
-// Las operaciones de radio Wi-Fi no forman parte de la interfaz Client (no son
-// de una conexión concreta, sino del adaptador), así que se exponen vía hooks
-// sustituibles para poder testear la UI sin tocar la radio real.
 var (
 	radioMu       sync.RWMutex
 	wifiEnabledFn = func() bool { return isWiFiEnabledReal() }
@@ -15,10 +12,6 @@ var (
 	wifiDeviceFn  = func() string { return getWiFiDeviceReal() }
 )
 
-// SetRadioHooks sustituye las operaciones de radio Wi-Fi. Los argumentos nil se
-// dejan sin cambiar. Devuelve una función para restaurar las originales:
-//
-//	defer network.SetRadioHooks(mockEnabled, mockToggle, nil)()
 func SetRadioHooks(
 	enabled func() bool,
 	toggle func(enable bool) error,
@@ -44,7 +37,6 @@ func SetRadioHooks(
 	}
 }
 
-// GetWiFiDevice retorna el nombre del dispositivo Wi-Fi activo, si existe.
 func GetWiFiDevice() string {
 	radioMu.RLock()
 	fn := wifiDeviceFn
@@ -52,7 +44,6 @@ func GetWiFiDevice() string {
 	return fn()
 }
 
-// IsWiFiEnabled verifica si el Wi-Fi está habilitado.
 func IsWiFiEnabled() bool {
 	radioMu.RLock()
 	fn := wifiEnabledFn
@@ -60,7 +51,6 @@ func IsWiFiEnabled() bool {
 	return fn()
 }
 
-// RadioToggleWiFi activa o desactiva el Wi-Fi.
 func RadioToggleWiFi(enable bool) error {
 	radioMu.RLock()
 	fn := radioToggleFn
@@ -68,7 +58,6 @@ func RadioToggleWiFi(enable bool) error {
 	return fn(enable)
 }
 
-// getWiFiDeviceReal retorna el nombre del dispositivo Wi-Fi activo, si existe.
 func getWiFiDeviceReal() string {
 	state, err := GetActiveConnection()
 	if err != nil {
@@ -91,7 +80,6 @@ func getWiFiDeviceReal() string {
 	return ""
 }
 
-// IsWiFiEnabled verifica si el Wi-Fi está habilitado.
 func isWiFiEnabledReal() bool {
 	out, err := runCmd("-t", "-f", "WIFI", "general", "status")
 	if err != nil {
@@ -100,7 +88,6 @@ func isWiFiEnabledReal() bool {
 	return out == "enabled"
 }
 
-// RadioToggleWiFi activa o desactiva el Wi-Fi.
 func radioToggleWiFiReal(enable bool) error {
 	action := "off"
 	if enable {
@@ -110,12 +97,10 @@ func radioToggleWiFiReal(enable bool) error {
 	return err
 }
 
-// parseLines divide un string en líneas ignorando vacías.
 func parseLines(s string) []string {
 	return strings.Split(strings.TrimSpace(s), "\n")
 }
 
-// splitLine divide una línea de nmcli en campos.
 func splitLine(s string) []string {
 	return strings.Split(s, ":")
 }

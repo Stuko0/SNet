@@ -9,16 +9,12 @@ import (
 	"github.com/Stuko0/SNet/internal/network"
 )
 
-// TestEscribirPasswordConRNoDisparaRefresh reproduce el bug reportado: al
-// escribir la contraseña de una red, la 'r' se interpretaba como "refrescar" y
-// la vista saltaba a estado de escaneo perdiendo la contraseña.
 func TestEscribirPasswordConRNoDisparaRefresh(t *testing.T) {
 	m := NewWifiList()
 	m.state = wifiIdle
 	m.networks = []network.WiFiNetwork{{SSID: "Casa", Security: "WPA2"}}
 	m.table = buildTable(m.networks)
 
-	// Enter sobre una red con contraseña -> estado de password
 	var cmd tea.Cmd
 	m, cmd = m.Update(tea.KeyMsg{Type: tea.KeyEnter})
 	if cmd != nil {
@@ -28,7 +24,6 @@ func TestEscribirPasswordConRNoDisparaRefresh(t *testing.T) {
 		t.Fatalf("estado = %v, se esperaba wifiPassword", m.state)
 	}
 
-	// Escribir "roberto" (tiene 'r') letra por letra.
 	for _, r := range "roberto" {
 		m, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
 	}
@@ -56,9 +51,6 @@ func TestPasswordEscVuelveAIdle(t *testing.T) {
 	}
 }
 
-// TestPanelPasswordSobreviveTeclas reproduce el segundo bug: el panel de
-// contraseña se cerraba con CUALQUIER tecla, incluida la 'y' que el usuario
-// escribe al copiar resaltando con el mouse.
 func TestPanelPasswordSobreviveTeclas(t *testing.T) {
 	m := NewSaved()
 	m.state = savedIdle
@@ -66,13 +58,11 @@ func TestPanelPasswordSobreviveTeclas(t *testing.T) {
 	m.conns = conns
 	m.table, m.keyByRow = buildConnTable(conns)
 
-	// simular llegada de la contraseña
 	m, _ = m.Update(connActionMsg{action: "password", name: "Casa", pwd: strings.Repeat("a", 63)})
 	if m.state != savedShowingPwd {
 		t.Fatalf("estado = %v, se esperaba savedShowingPwd", m.state)
 	}
 
-	// escribir 'y' (copiar con mouse) y 'r' no deben cerrar el panel
 	for _, r := range []rune{'y', 'r', 'q'} {
 		m, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
 		if m.state != savedShowingPwd {
@@ -80,19 +70,12 @@ func TestPanelPasswordSobreviveTeclas(t *testing.T) {
 		}
 	}
 
-	// Esc sí cierra
 	m, _ = m.Update(tea.KeyMsg{Type: tea.KeyEsc})
 	if m.state != savedIdle {
 		t.Fatalf("Esc debería cerrar el panel, estado = %v", m.state)
 	}
 }
 
-// TestGuardadasStateVacioNoRompe verifica que la tarjeta sin conexiones se
-// renderiza sin desbordar el ancho útil ni colapsar el layout.
-//
-// Nota: el ancho se mide DESPUÉS de un tea.WindowSizeMsg, como en producción.
-// Sin tamaño, table.Model usa su ancho interno por defecto y el test mide una
-// tabla que nunca llega a la pantalla (falso positivo de 180+ columnas).
 func TestGuardadasStateVacioNoRompe(t *testing.T) {
 	m := NewSaved()
 	m.state = savedIdle
@@ -106,8 +89,7 @@ func TestGuardadasStateVacioNoRompe(t *testing.T) {
 	if !strings.Contains(v, "No hay conexiones guardadas") {
 		t.Error("falta el mensaje de estado vacío")
 	}
-	// Ancho útil del panel: 80 - 4 de margen del AppStyle. Se permite 1 col de
-	// holgura en la línea de borde.
+
 	for _, linea := range strings.Split(v, "\n") {
 		if w := visibleWidth(linea); w > innerWidth+1 {
 			t.Errorf("línea de %d columnas desborda el panel de %d: %q", w, innerWidth, linea)
@@ -115,7 +97,6 @@ func TestGuardadasStateVacioNoRompe(t *testing.T) {
 	}
 }
 
-// TestPanelPasswordNoDesborda comprueba que una PSK larga no rompe el borde.
 func TestPanelPasswordNoDesborda(t *testing.T) {
 	m := NewSaved()
 	m.state = savedIdle
@@ -132,8 +113,6 @@ func TestPanelPasswordNoDesborda(t *testing.T) {
 	}
 }
 
-// TestAltaVPNAvanzaConEnterYConfirma: Enter ya no debe crear la VPN desde el
-// primer campo.
 func TestAltaVPNAvanzaConEnterYConfirma(t *testing.T) {
 	m := NewVPNList()
 	m.state = vpnAddType
@@ -151,7 +130,6 @@ func TestAltaVPNAvanzaConEnterYConfirma(t *testing.T) {
 		t.Errorf("Enter debería avanzar al campo 1, está en %d", m.addField)
 	}
 
-	// llegar al último campo y confirmar
 	for m.addField < m.addFieldCount()-1 {
 		m, _ = m.Update(tea.KeyMsg{Type: tea.KeyEnter})
 	}
@@ -163,7 +141,6 @@ func TestAltaVPNAvanzaConEnterYConfirma(t *testing.T) {
 		t.Error("IsAdding() debería ser true durante la confirmación")
 	}
 
-	// Esc vuelve a editar sin perder los datos
 	m, _ = m.Update(tea.KeyMsg{Type: tea.KeyEsc})
 	if m.state != vpnAddConfig {
 		t.Fatalf("Esc debería volver a vpnAddConfig, estado = %v", m.state)
@@ -181,14 +158,12 @@ func TestHotspotTabAcotadoConHotspotActivo(t *testing.T) {
 		t.Fatalf("focusFieldCount() = %d, se esperaba 2 con hotspot activo", got)
 	}
 
-	// Con hotspot activo Tab no mueve el foco (el formulario no se dibuja).
 	m.focusField = 1
 	m, _ = m.handleKey(tea.KeyMsg{Type: tea.KeyTab})
 	if m.focusField != 1 {
 		t.Errorf("con hotspot activo Tab no debe mover el foco, está en %d", m.focusField)
 	}
 
-	// Sin hotspot, Tab vuelve a navegar (2 = toggle de banda).
 	m.status = &network.HotspotConfig{Active: false}
 	m.focusField = 1
 	m, _ = m.handleKey(tea.KeyMsg{Type: tea.KeyTab})
@@ -196,7 +171,6 @@ func TestHotspotTabAcotadoConHotspotActivo(t *testing.T) {
 		t.Errorf("sin hotspot Tab debería avanzar a 2, está en %d", m.focusField)
 	}
 
-	// Y desde el último campo vuelve a 0.
 	m.focusField = 3
 	m, _ = m.handleKey(tea.KeyMsg{Type: tea.KeyTab})
 	if m.focusField != 0 {

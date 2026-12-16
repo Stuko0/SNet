@@ -30,8 +30,6 @@ func TestSplitTerseDesescapa(t *testing.T) {
 	}
 }
 
-// TestSplitTerseNoRompeElCasoComun: la mayoría de las líneas no tienen escapes
-// y deben comportarse exactamente como strings.Split.
 func TestSplitTerseNoRompeElCasoComun(t *testing.T) {
 	lineas := []string{
 		"Blacksoul cafe:802-11-wireless:wlan0:yes",
@@ -48,8 +46,6 @@ func TestSplitTerseNoRompeElCasoComun(t *testing.T) {
 	}
 }
 
-// TestSplitTerseNConservaValoresConDosPuntos: para `clave:valor` el valor puede
-// contener `:` legítimamente (DNS, rutas, endpoints).
 func TestSplitTerseNConservaValoresConDosPuntos(t *testing.T) {
 	casos := []struct {
 		in   string
@@ -70,7 +66,6 @@ func TestSplitTerseNConservaValoresConDosPuntos(t *testing.T) {
 	}
 }
 
-// splitSimple replica el viejo comportamiento sólo para el test comparativo.
 func splitSimple(s string) []string {
 	var parts []string
 	cur := ""

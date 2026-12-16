@@ -20,9 +20,6 @@ func main() {
 		os.Exit(1)
 	}
 
-	// Al recibir SIGTERM/SIGINT (kill, cierre de la ventana del terminal) hay
-	// que guardar la pestaña activa antes de morir; si no, se pierde.
-	// Bubble Tea no ejecuta su Update en ese caso.
 	escribirConfig := func() {}
 
 	m := tui.NewModel()
@@ -43,7 +40,7 @@ func main() {
 	)
 
 	if _, err := p.Run(); err != nil {
-		// Guardar también si el programa termina por error.
+
 		escribirConfig()
 		fmt.Fprintf(os.Stderr, "Error al ejecutar SNet: %v\n", err)
 		os.Exit(1)

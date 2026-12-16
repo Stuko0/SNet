@@ -7,11 +7,6 @@ import (
 	"testing"
 )
 
-// nmcliFalso instala un nmcli de mentira en un PATH temporal que registra las
-// llamadas, para poder verificar el ORDEN y el contenido de los `connection
-// modify` sin tocar la red real.
-//
-// Devuelve la ruta del log de llamadas.
 func nmcliFalso(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
@@ -55,8 +50,6 @@ func leerLog(t *testing.T, path string) []string {
 	return out
 }
 
-// TestBuildFieldsIncluyeIPv6: el editor debe poder configurar IPv6, que era la
-// brecha principal para considerarlo completo.
 func TestBuildFieldsIncluyeIPv6(t *testing.T) {
 	fields := buildFields("ethernet")
 
@@ -71,7 +64,6 @@ func TestBuildFieldsIncluyeIPv6(t *testing.T) {
 		}
 	}
 
-	// Los placeholders deben mostrar el formato esperado.
 	if ph := porSetting["ipv6.addresses"].Input.Placeholder; !strings.Contains(ph, "2001:db8") {
 		t.Errorf("placeholder de IPv6 poco claro: %q", ph)
 	}
@@ -80,8 +72,6 @@ func TestBuildFieldsIncluyeIPv6(t *testing.T) {
 	}
 }
 
-// TestSettingsToLoadPideMetodos: sin pedir ipv4.method/ipv6.method no se puede
-// saber si la conexión usa DHCP o IP fija.
 func TestSettingsToLoadPideMetodos(t *testing.T) {
 	got := settingsToLoad("wifi")
 	joined := strings.Join(got, ",")
@@ -92,9 +82,6 @@ func TestSettingsToLoadPideMetodos(t *testing.T) {
 	}
 }
 
-// TestSaveConnectionPoneMetodoManualAntesDeLosAddresses es el test clave: nmcli
-// rechaza `ipv6.addresses` si el método sigue en auto, así que el método debe
-// aplicarse PRIMERO.
 func TestSaveConnectionPoneMetodoManualAntesDeLosAddresses(t *testing.T) {
 	log := nmcliFalso(t)
 
@@ -117,7 +104,6 @@ func TestSaveConnectionPoneMetodoManualAntesDeLosAddresses(t *testing.T) {
 
 	llamadas := leerLog(t, log)
 
-	// Debe haberse puesto cada método ANTES de sus direcciones.
 	idxIPv4Method := indexOfContains(llamadas, "ipv4.method manual")
 	idxIPv4Addr := indexOfContains(llamadas, "ipv4.addresses 192.168.1.100/24")
 	idxIPv6Method := indexOfContains(llamadas, "ipv6.method manual")
@@ -140,14 +126,12 @@ func TestSaveConnectionPoneMetodoManualAntesDeLosAddresses(t *testing.T) {
 	}
 }
 
-// TestSaveConnectionNoTocaMetodoSinDirecciones: si no se configura IP fija, no
-// hay que forzar `manual` (rompería el DHCP).
 func TestSaveConnectionNoTocaMetodoSinDirecciones(t *testing.T) {
 	log := nmcliFalso(t)
 
 	fields := buildFields("ethernet")
 	for i := range fields {
-		// Sólo cambiar el nombre: nada de IPs.
+
 		if fields[i].Setting == "connection.id" {
 			fields[i].Input.SetValue("solo-nombre")
 		}
@@ -162,8 +146,6 @@ func TestSaveConnectionNoTocaMetodoSinDirecciones(t *testing.T) {
 	}
 }
 
-// TestSaveConnectionNoGuardaCamposVacios: dejar un campo en blanco no debe
-// mandar un modify vacío (borraría la config existente).
 func TestSaveConnectionNoGuardaCamposVacios(t *testing.T) {
 	log := nmcliFalso(t)
 
@@ -172,7 +154,7 @@ func TestSaveConnectionNoGuardaCamposVacios(t *testing.T) {
 		if fields[i].Setting == "connection.id" {
 			fields[i].Input.SetValue("x")
 		}
-		// El resto queda vacío.
+
 	}
 
 	_ = saveConnection("x", fields)

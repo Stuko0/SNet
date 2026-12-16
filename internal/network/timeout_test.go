@@ -33,15 +33,8 @@ func TestTimeoutForClasificaComandos(t *testing.T) {
 	}
 }
 
-// TestRunCmdTimeoutMataProcesoColgado es el test central de la fase: un comando
-// que nunca responde debe cortarse por deadline en vez de bloquear para siempre.
 func TestRunCmdTimeoutMataProcesoColgado(t *testing.T) {
-	// `sleep` no existe como subcomando de nmcli, pero runCmdTimeout ejecuta el
-	// binario "nmcli" hardcodeado. Para probar el corte usamos un binario real
-	// que sí cuelga: verificamos que el deadline se respeta sobre un comando
-	// de nmcli que fuerza espera.
-	//
-	// `nmcli` con un timeout de 1ns debe agotarse inmediatamente.
+
 	inicio := time.Now()
 	_, err := runCmdTimeout(time.Nanosecond, "general", "status")
 	transcurrido := time.Since(inicio)
@@ -60,13 +53,12 @@ func TestRunCmdTimeoutMataProcesoColgado(t *testing.T) {
 	if nerr.Timeout != time.Nanosecond {
 		t.Errorf("Timeout = %v, se esperaba 1ns", nerr.Timeout)
 	}
-	// El corte debe ser inmediato, no esperar los 10s del timeout por defecto.
+
 	if transcurrido > 3*time.Second {
 		t.Errorf("tardó %v en cortar; debería ser casi inmediato", transcurrido)
 	}
 }
 
-// TestRunCmdTimeoutRespetaComandoRapido verifica que no rompimos el caso normal.
 func TestRunCmdTimeoutRespetaComandoRapido(t *testing.T) {
 	out, err := runCmdTimeout(10*time.Second, "general", "status")
 	if err != nil {
@@ -77,10 +69,8 @@ func TestRunCmdTimeoutRespetaComandoRapido(t *testing.T) {
 	}
 }
 
-// TestIsTimeoutFalsoEnErrorNormal: un error de nmcli que no es timeout no debe
-// marcarse como tal.
 func TestIsTimeoutFalsoEnErrorNormal(t *testing.T) {
-	// Un subcomando inexistente hace que nmcli salga con error rápido.
+
 	_, err := runCmdTimeout(5*time.Second, "subcomando-que-no-existe")
 	if err == nil {
 		t.Fatal("se esperaba error")

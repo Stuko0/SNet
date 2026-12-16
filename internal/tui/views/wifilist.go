@@ -2,6 +2,7 @@ package views
 
 import (
 	"fmt"
+	"github.com/Stuko0/SNet/internal/icons"
 	"github.com/Stuko0/SNet/internal/network"
 	"github.com/Stuko0/SNet/internal/tui/theme"
 	"strings"
@@ -13,19 +14,17 @@ import (
 	"github.com/charmbracelet/lipgloss"
 )
 
-// Estados internos de la vista Wi-Fi
 type wifiState int
 
 const (
-	wifiLoading    wifiState = iota // escaneando
-	wifiIdle                        // mostrando tabla
-	wifiPassword                    // pidiendo contraseña
-	wifiConnecting                  // conectando a red
-	wifiDone                        // toast de éxito
-	wifiError                       // toast de error
+	wifiLoading wifiState = iota
+	wifiIdle
+	wifiPassword
+	wifiConnecting
+	wifiDone
+	wifiError
 )
 
-// WifiListModel es la vista de escaneo y conexión Wi-Fi
 type WifiListModel struct {
 	state        wifiState
 	networks     []network.WiFiNetwork
@@ -58,7 +57,6 @@ func NewWifiList() WifiListModel {
 	}
 }
 
-// Init arranca el escaneo inicial
 func (m WifiListModel) Init() tea.Cmd {
 	return tea.Batch(m.spinner.Tick, scanNetworks)
 }
@@ -73,7 +71,6 @@ type connectResultMsg struct {
 	err  error
 }
 
-// scanNetworks ejecuta el escaneo en segundo plano
 func scanNetworks() tea.Msg {
 	networks, err := network.ScanWiFi(true)
 	return scanResultMsg{networks: networks, err: err}
@@ -108,7 +105,7 @@ func (m WifiListModel) Update(msg tea.Msg) (WifiListModel, tea.Cmd) {
 			m.toast = fmt.Sprintf("Error al conectar a %s: %s", msg.ssid, msgError(msg.err))
 			m.toastErr = msg.err
 		} else {
-			m.toast = fmt.Sprintf("✓ Conectado a %s", msg.ssid)
+			m.toast = icons.String(icons.IconCheck) + fmt.Sprintf(" Conectado a %s", msg.ssid)
 			m.toastErr = nil
 		}
 		return m, nil
@@ -183,8 +180,7 @@ func (m WifiListModel) handlePasswordKey(msg tea.KeyMsg) (WifiListModel, tea.Cmd
 		return m, nil
 
 	default:
-		// Todo lo demás va al input, incluidas 'q', '?' y 'r' (si no, escribir
-		// una contraseña con 'r' se interpretaba como refresh de la vista).
+
 		var cmd tea.Cmd
 		m.password, cmd = m.password.Update(msg)
 		return m, cmd
@@ -219,14 +215,13 @@ func (m WifiListModel) handleIdleKey(msg tea.KeyMsg) (WifiListModel, tea.Cmd) {
 		return m, nil
 
 	default:
-		// Dejar que la tabla maneje otras teclas (PgUp, PgDown, Home, End)
+
 		var cmd tea.Cmd
 		m.table, cmd = m.table.Update(msg)
 		return m, cmd
 	}
 }
 
-// initiateConnection decide si pide contraseña o conecta directo
 func (m WifiListModel) initiateConnection(ssid string) (WifiListModel, tea.Cmd) {
 
 	for _, n := range m.networks {
@@ -258,7 +253,6 @@ func (m WifiListModel) initiateConnection(ssid string) (WifiListModel, tea.Cmd) 
 	return m, nil
 }
 
-// IsPasswordState informa si la vista está esperando la contraseña de la red.
 func (m WifiListModel) IsPasswordState() bool { return m.state == wifiPassword }
 
 func (m WifiListModel) getSelectedSSID() string {
@@ -275,7 +269,7 @@ func (m WifiListModel) getSelectedSSID() string {
 func (m WifiListModel) View() string {
 	if m.state == wifiLoading && len(m.networks) == 0 {
 		return theme.CardStyle.Render(
-			theme.CardTitleStyle.Render("󰤨 Redes Wi-Fi") + "\n\n" +
+			theme.CardTitleStyle.Render(icons.String(icons.IconWifi)+" Redes Wi-Fi") + "\n\n" +
 				m.spinner.View() + " Escaneando redes...",
 		)
 	}
@@ -283,7 +277,7 @@ func (m WifiListModel) View() string {
 	if m.state == wifiConnecting {
 		ssid := m.getSelectedSSID()
 		return theme.CardStyle.Render(
-			theme.CardTitleStyle.Render("󰤨 Redes Wi-Fi") + "\n\n" +
+			theme.CardTitleStyle.Render(icons.String(icons.IconWifi)+" Redes Wi-Fi") + "\n\n" +
 				m.spinner.View() + " Conectando a " + ssid + "...",
 		)
 	}
@@ -302,7 +296,7 @@ func (m WifiListModel) View() string {
 }
 
 func (m WifiListModel) renderTableView() string {
-	cardTitle := theme.CardTitleStyle.Render("󰤨 Redes Wi-Fi")
+	cardTitle := theme.CardTitleStyle.Render(icons.String(icons.IconWifi) + " Redes Wi-Fi")
 
 	stats := fmt.Sprintf("  %d redes encontradas    ", len(m.networks))
 
@@ -352,7 +346,7 @@ func (m WifiListModel) renderPasswordView() string {
 
 	content := lipgloss.JoinVertical(lipgloss.Center,
 		lipgloss.NewStyle().Foreground(theme.ColorPrimary).Bold(true).Render(
-			"🔑 Conectar a: "+ssid,
+			icons.String(icons.IconKey)+" Conectar a: "+ssid,
 		),
 		"",
 		input,
@@ -375,10 +369,10 @@ func (m WifiListModel) renderToast() string {
 	var icon string
 	if m.toastErr != nil {
 		style = theme.ErrorStyle
-		icon = "✗"
+		icon = icons.String(icons.IconClose)
 	} else {
 		style = theme.SuccessStyle
-		icon = "✓"
+		icon = icons.String(icons.IconCheck)
 	}
 	return theme.ToastStyle.Render(
 		style.Render(icon + " " + m.toast),
@@ -420,7 +414,7 @@ func buildTable(networks []network.WiFiNetwork) table.Model {
 		signalBars := n.SignalBars()
 		known := ""
 		if n.Known {
-			known = "★"
+			known = icons.String(icons.IconStar)
 		}
 		rows = append(rows, table.Row{
 			truncateSSID(n.SSID, 26),

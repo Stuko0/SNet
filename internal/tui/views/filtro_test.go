@@ -31,7 +31,6 @@ func escribir(m SavedModel, texto string) SavedModel {
 	return m
 }
 
-// TestFiltroSeAbreConSlash: con 34 conexiones hacía falta un buscador.
 func TestFiltroSeAbreConSlash(t *testing.T) {
 	m := savedListo()
 	if m.filtro.activo {
@@ -43,7 +42,6 @@ func TestFiltroSeAbreConSlash(t *testing.T) {
 	}
 }
 
-// TestFiltroReduceLasFilas: escribir filtra en vivo.
 func TestFiltroReduceLasFilas(t *testing.T) {
 	m := savedListo()
 	total := m.conexionesVisibles()
@@ -54,7 +52,6 @@ func TestFiltroReduceLasFilas(t *testing.T) {
 	m, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'/'}})
 	m = escribir(m, "wifi")
 
-	// Zeta y Beta:5G son wifi; el filtro matchea por nombre/tipo/device.
 	if got := m.conexionesVisibles(); got != 2 {
 		t.Errorf("con 'wifi' se esperaban 2 coincidencias, hay %d (%v)", got, m.keyByRow)
 	}
@@ -65,7 +62,6 @@ func TestFiltroReduceLasFilas(t *testing.T) {
 	}
 }
 
-// TestFiltroEsInsensibleAMayusculas.
 func TestFiltroEsInsensibleAMayusculas(t *testing.T) {
 	m := savedListo()
 	m, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'/'}})
@@ -78,8 +74,6 @@ func TestFiltroEsInsensibleAMayusculas(t *testing.T) {
 	}
 }
 
-// TestFiltroMatcheaPorNombreYDispositivo: buscar "wlan0" debe encontrar por
-// dispositivo, no sólo por nombre.
 func TestFiltroMatcheaPorDispositivo(t *testing.T) {
 	m := savedListo()
 	m, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'/'}})
@@ -89,8 +83,6 @@ func TestFiltroMatcheaPorDispositivo(t *testing.T) {
 	}
 }
 
-// TestFiltroConDosPuntosNoRompe: el nombre real puede tener ':' (el escape de
-// nmcli), y el filtro debe encontrarlo igual.
 func TestFiltroConDosPuntosNoRompe(t *testing.T) {
 	m := savedListo()
 	m, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'/'}})
@@ -103,14 +95,11 @@ func TestFiltroConDosPuntosNoRompe(t *testing.T) {
 	}
 }
 
-// TestFiltroEnterConservaEscLimpia.
 func TestFiltroEnterConservaEscLimpia(t *testing.T) {
 	m := savedListo()
 	m, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'/'}})
 	m = escribir(m, "wifi")
 
-	// Enter cierra el input pero conserva el filtro: se puede navegar y
-	// conectar sobre lo filtrado.
 	m, _ = m.Update(tea.KeyMsg{Type: tea.KeyEnter})
 	if m.filtro.activo {
 		t.Error("Enter debería cerrar el input")
@@ -119,7 +108,6 @@ func TestFiltroEnterConservaEscLimpia(t *testing.T) {
 		t.Errorf("Enter debería conservar el filtro (2), hay %d", got)
 	}
 
-	// Esc limpia todo.
 	m, _ = m.Update(tea.KeyMsg{Type: tea.KeyEsc})
 	if m.filtro.activo {
 		t.Error("Esc debería cerrar el input")
@@ -129,8 +117,6 @@ func TestFiltroEnterConservaEscLimpia(t *testing.T) {
 	}
 }
 
-// TestFiltroAtrapaTeclasDeAtajo: con el buscador abierto, 'd'/'e'/'r' deben
-// escribirse, no disparar acciones destructivas.
 func TestFiltroAtrapaTeclasDeAtajo(t *testing.T) {
 	m := savedListo()
 	m, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'/'}})
@@ -147,11 +133,9 @@ func TestFiltroAtrapaTeclasDeAtajo(t *testing.T) {
 	}
 }
 
-// TestOrdenCiclaYOrdenaPorNombre.
 func TestOrdenCiclaYOrdenaPorNombre(t *testing.T) {
 	m := savedListo()
 
-	// Natural: el orden de entrada.
 	if m.keyByRow[0] != "Zeta" {
 		t.Errorf("orden natural debería empezar en Zeta, empieza en %q", m.keyByRow[0])
 	}
@@ -160,7 +144,7 @@ func TestOrdenCiclaYOrdenaPorNombre(t *testing.T) {
 	if m.orden != ordenNombre {
 		t.Fatalf("'s' debería pasar a ordenNombre, está en %v", m.orden)
 	}
-	// Insensible a mayúsculas: alfa, Beta:5G, tailscale0, Zeta
+
 	esperado := []string{"alfa", "Beta:5G", "tailscale0", "Zeta"}
 	for i, want := range esperado {
 		if i < len(m.keyByRow) && m.keyByRow[i] != want {
@@ -169,10 +153,9 @@ func TestOrdenCiclaYOrdenaPorNombre(t *testing.T) {
 	}
 }
 
-// TestOrdenEstadoPoneActivasPrimero.
 func TestOrdenEstadoPoneActivasPrimero(t *testing.T) {
 	m := savedListo()
-	// natural -> nombre -> tipo -> estado
+
 	for i := 0; i < 3; i++ {
 		m, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'s'}})
 	}
@@ -184,7 +167,6 @@ func TestOrdenEstadoPoneActivasPrimero(t *testing.T) {
 	}
 }
 
-// TestOrdenCiclaCompleto: tras 4 's' vuelve al natural.
 func TestOrdenCiclaCompleto(t *testing.T) {
 	m := savedListo()
 	for i := 0; i < 4; i++ {
@@ -195,14 +177,12 @@ func TestOrdenCiclaCompleto(t *testing.T) {
 	}
 }
 
-// TestRefrescoConservaElFiltro: recargar la lista no debe perder la búsqueda.
 func TestRefrescoConservaElFiltro(t *testing.T) {
 	m := savedListo()
 	m, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'/'}})
 	m = escribir(m, "wifi")
 	m, _ = m.Update(tea.KeyMsg{Type: tea.KeyEnter})
 
-	// Llega la lista de nuevo desde el backend.
 	m, _ = m.Update(connListMsg{conns: connsDePrueba()})
 
 	if got := m.conexionesVisibles(); got != 2 {
@@ -210,8 +190,6 @@ func TestRefrescoConservaElFiltro(t *testing.T) {
 	}
 }
 
-// TestFiltroSinCoincidenciasSeDistingueDeListaVacia: mostrar "ninguna coincide"
-// en vez de "no hay conexiones" cuando sí hay pero el filtro no matchea.
 func TestFiltroSinCoincidenciasSeDistingueDeListaVacia(t *testing.T) {
 	m := savedListo()
 	m, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'/'}})
@@ -229,8 +207,6 @@ func TestFiltroSinCoincidenciasSeDistingueDeListaVacia(t *testing.T) {
 	}
 }
 
-// TestIndicadorNoSePegaAlConteo: sin filtro pero con orden, el contador no
-// debe quedar como "34 conexionesorden: tipo" (faltaba el separador).
 func TestIndicadorNoSePegaAlConteo(t *testing.T) {
 	m := savedListo()
 	m.orden = ordenTipo
@@ -244,8 +220,6 @@ func TestIndicadorNoSePegaAlConteo(t *testing.T) {
 	}
 }
 
-// TestIndicadorOrdenSoloSiNoEsNatural: con orden natural no se ensucia el
-// encabezado.
 func TestIndicadorOrdenSoloSiNoEsNatural(t *testing.T) {
 	m := savedListo()
 	if v := m.View(); contiene(v, "orden:") {
@@ -253,8 +227,6 @@ func TestIndicadorOrdenSoloSiNoEsNatural(t *testing.T) {
 	}
 }
 
-// TestGetSelectedNameUsaLaFilaFiltrada: tras filtrar, el cursor debe mapear al
-// nombre real de la fila visible (no al índice original).
 func TestGetSelectedNameUsaLaFilaFiltrada(t *testing.T) {
 	m := savedListo()
 	m, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'/'}})

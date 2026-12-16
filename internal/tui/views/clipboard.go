@@ -6,10 +6,6 @@ import (
 	"strings"
 )
 
-// clipboardCopy deja `texto` en el portapapeles del sistema. Prueba, en orden,
-// las herramientas habituales en Linux (Wayland primero, después X11/macOS).
-// El texto se pasa por stdin, nunca como argumento, para que no quede en la
-// lista de procesos ni en el historial del shell.
 func clipboardCopy(texto string) error {
 	candidatos := [][]string{
 		{"wl-copy"},

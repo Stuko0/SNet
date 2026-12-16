@@ -11,33 +11,26 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
+
+	"github.com/Stuko0/SNet/internal/icons"
 )
 
 const (
-	// appPadding es el padding horizontal de theme.AppStyle (0, 1).
 	appPadding = 1
-	// maxContentWidth acota la columna de contenido: en terminales anchas
-	// (150+ columnas) las tarjetas se centran en vez de estirarse o quedar
-	// pegadas a la izquierda.
+
 	maxContentWidth = 100
-	// minContentWidth es el ancho mínimo con el que el layout sigue siendo
-	// legible (el diseño asume ~80 columnas).
+
 	minContentWidth = 76
 )
 
-// Model es el modelo principal de la aplicación
 type Model struct {
 	width     int
 	height    int
 	ready     bool
 	activeTab int
 
-	// cfg es la configuración persistente (pestaña activa al cerrar, etc.).
-	// Antes el paquete config existía pero nadie lo llamaba: la pestaña se
-	// perdía en cada arranque.
 	cfg *config.Config
 
-	// Sub-modelos por vista
 	dashboard views.DashboardModel
 	wifiList  views.WifiListModel
 	saved     views.SavedModel
@@ -46,14 +39,12 @@ type Model struct {
 
 	editor *views.EditorModel
 
-	// Overlays
 	showHelp bool
 	quitting bool
 }
 
 func NewModel() Model {
-	// La config se carga acá y no puede fallar: LoadConfig cae a defaults ante
-	// archivo ausente o corrupto, para que una config rota no impida arrancar.
+
 	cfg, err := config.LoadConfig()
 	if err != nil || cfg == nil {
 		cfg = config.Default()
@@ -70,8 +61,6 @@ func NewModel() Model {
 	}
 }
 
-// saveConfig persiste el estado actual. Los errores se ignoran a propósito: no
-// poder guardar preferencias no debe romper la sesión ni mostrar un error.
 func (m Model) saveConfig() {
 	if m.cfg == nil {
 		return
@@ -80,9 +69,6 @@ func (m Model) saveConfig() {
 	_ = config.SaveConfig(m.cfg)
 }
 
-// SaveConfigHook devuelve una función que persiste el estado actual sin
-// necesitar el modelo. main() la usa al recibir SIGTERM/SIGINT: en ese camino
-// Bubble Tea no ejecuta Update, así que la pestaña se perdería.
 func (m Model) SaveConfigHook() func() {
 	return func() { m.saveConfig() }
 }
@@ -98,10 +84,7 @@ func (m Model) Init() tea.Cmd {
 }
 
 func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
-	// ==========================================================
-	// Editor overlay: intercept ALL messages while active
-	// (spinner ticks, settings load results, key presses, etc.)
-	// ==========================================================
+
 	if m.editor != nil {
 		return m.updateEditor(msg)
 	}
@@ -131,8 +114,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.quitting {
 			switch {
 			case keyMatches(msg, Keys.Quit):
-				// Guardar antes de salir: es el momento en que la pestaña
-				// activa queda registrada para el próximo arranque.
+
 				m.saveConfig()
 				return m, tea.Quit
 			default:
@@ -148,8 +130,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 		case keyMatches(msg, Keys.Help):
 			if m.helpBlocked() {
-				// La vista activa está mostrando un formulario/modal: la '?'
-				// debe llegarle (o ignorarse), no abrir el overlay de ayuda.
+
 				break
 			}
 			m.showHelp = true
@@ -173,8 +154,8 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case tea.MouseMsg:
 		if msg.Action == tea.MouseActionRelease && msg.Button == tea.MouseButtonLeft {
-			if msg.Y == 1 { // Click en la fila de pestañas (Y=1 debido al header en Y=0)
-				x := 1 // Padding izquierdo de AppStyle
+			if msg.Y == 1 {
+				x := 1
 				for i, t := range theme.TabTitles {
 					var w int
 					if i == m.activeTab {
@@ -198,7 +179,6 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	var cmds []tea.Cmd
 
-	// Mensajes locales: solo a la vista activa
 	isLocal := false
 	switch msg.(type) {
 	case tea.KeyMsg, views.RefreshMsg:
@@ -223,7 +203,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			cmds = append(cmds, cmd)
 		}
 	} else {
-		// Mensajes globales (resultados en segundo plano, spinners): a todas las vistas
+
 		var cmd tea.Cmd
 		m.dashboard, cmd = m.dashboard.Update(msg)
 		if cmd != nil {
@@ -254,46 +234,40 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, tea.Batch(cmds...)
 }
 
-// helpBlocked indica si la vista activa está en un sub-estado (formulario,
-// modal, input) en el que '?' debe llegarle a ella en vez de abrir la ayuda
-// global, que tapaba la pantalla y descartaba lo que se estaba escribiendo.
 func (m Model) helpBlocked() bool {
 	switch m.activeTab {
-	case 1: // Wi-Fi: pidiendo contraseña
+	case 1:
 		return m.wifiList.IsPasswordState()
-	case 3: // VPN: asistente de alta
+	case 3:
 		return m.vpnList.IsAdding()
 	}
 	return false
 }
 
-// updateEditor maneja TODOS los mensajes mientras el editor overlay está activo
 func (m Model) updateEditor(msg tea.Msg) (tea.Model, tea.Cmd) {
-	// Escape sin cambios → cerrar editor
+
 	if keyMsg, ok := msg.(tea.KeyMsg); ok {
 		if keyMatches(keyMsg, Keys.Escape) && !m.editor.IsDone() {
 			m.editor = nil
 			return m, nil
 		}
-		// Quit desde el editor
+
 		if keyMatches(keyMsg, Keys.Quit) {
 			m.quitting = true
 			return m, nil
 		}
 	}
 
-	// Pasar el mensaje al editor
 	var cmd tea.Cmd
 	updatedEditor, cmd := m.editor.Update(msg)
 	m.editor = &updatedEditor
 
-	// Si el editor terminó (save ok/error) y fue la última tecla Escape → cerrar
 	if m.editor.IsDone() {
 		if keyMsg, ok := msg.(tea.KeyMsg); ok && keyMatches(keyMsg, Keys.Escape) {
 			m.editor = nil
 			return m, func() tea.Msg { return views.RefreshMsg{} }
 		}
-		// cualquier otra tecla: volver a editing (descartar toast)
+
 	}
 
 	return m, cmd
@@ -308,10 +282,6 @@ func (m Model) View() string {
 
 	tabRow := renderTabs(m.activeTab)
 
-	// Columna de contenido: se acota a maxContentWidth y se CENTRA en la
-	// terminal. Sin esto, en una ventana ancha (kitty 1000px ≈ 150 cols) cada
-	// tarjeta quedaba pegada al borde izquierdo con un ancho fijo (Estado 29,
-	// Hotspot 30, Guardadas 84) y la vista parecía rota.
 	contentWidth := m.width - 2*appPadding
 	if contentWidth > maxContentWidth {
 		contentWidth = maxContentWidth
@@ -319,9 +289,7 @@ func (m Model) View() string {
 	if contentWidth < minContentWidth {
 		contentWidth = minContentWidth
 	}
-	// La fila de pestañas mide su ancho natural y se alinea a la izquierda; si
-	// la columna es más angosta que ella, el centrado la desplaza y el tab row
-	// queda desalineado respecto a la tarjeta.
+
 	if tabAncho := lipgloss.Width(renderTabs(0)); tabAncho > contentWidth {
 		contentWidth = tabAncho
 	}
@@ -340,21 +308,14 @@ func (m Model) View() string {
 		content = m.hotspot.View()
 	}
 
-	// Toda tarjeta se renderiza dentro de la misma columna: así el borde
-	// izquierdo y el derecho alinean entre tabs y entre estados de carga.
 	content = lipgloss.NewStyle().
 		Width(contentWidth).
 		MaxWidth(contentWidth).
 		Render(content)
 
-	// Header alineado a la misma columna que el contenido.
 	header := m.renderHeader(contentWidth)
 	footer := renderFooter(m.quitting, m.showHelp, m.activeTab, contentWidth)
 
-	// Cada línea se normaliza al ancho de la columna: JoinVertical alinea a la
-	// IZQUIERDA, así que todos los bloques deben medir exactamente
-	// contentWidth o el centrado posterior los desplaza y el layout queda
-	// desalineado.
 	normalizar := func(s string) string {
 		lineas := strings.Split(s, "\n")
 		for i, l := range lineas {
@@ -372,9 +333,6 @@ func (m Model) View() string {
 		normalizar(footer),
 	)
 
-	// En terminales anchas, la columna completa se centra: si no, todo queda
-	// pegado al borde izquierdo y la vista parece rota (reportado en kitty a
-	// ~150 columnas).
 	if m.width > contentWidth+2*appPadding {
 		inner = lipgloss.Place(m.width-2*appPadding, 0,
 			lipgloss.Center, lipgloss.Top, inner)
@@ -401,16 +359,13 @@ func (m Model) View() string {
 	return theme.AppStyle.Render(inner)
 }
 
-// renderHeader arma la barra superior con el logo a la izquierda y la etiqueta
-// a la derecha, usando el mismo ancho que la columna de contenido.
 func (m Model) renderHeader(ancho int) string {
 	izq := lipgloss.JoinHorizontal(lipgloss.Center,
-		theme.LogoStyle.Render("󰣺 SNet"),
+		theme.LogoStyle.Render(icons.String(icons.IconLogo)+" SNet"),
 		theme.TitleStyle.Render("v0.1.0"),
 	)
 	der := theme.LabelStyle.Render("NetworkManager TUI")
-	// LabelStyle tiene Width(14), insuficiente para esta etiqueta: se usa un
-	// estilo sin ancho fijo para no estirar el header.
+
 	der = lipgloss.NewStyle().Foreground(theme.ColorSubtle).Render("NetworkManager TUI")
 
 	espacio := ancho - lipgloss.Width(izq) - lipgloss.Width(der)
@@ -461,7 +416,6 @@ func renderFooter(quitting bool, showHelp bool, activeTab int, ancho int) string
 		return ""
 	}
 
-	// Footer keys según vista activa
 	var keys []struct{ key, desc string }
 
 	switch activeTab {
@@ -520,12 +474,6 @@ func renderFooter(quitting bool, showHelp bool, activeTab int, ancho int) string
 		}
 	}
 
-	// Se van agregando atajos mientras entren en el ancho disponible. Antes se
-	// volcaban todos y FooterStyle.Width(ancho) los envolvía a una segunda
-	// línea, dejando el footer desalineado respecto a la tarjeta.
-	//
-	// Se reserva 1 columna para que el ancho final nunca exceda `ancho`, y si
-	// hubo que omitir alguno se indica con "…" al final.
 	const sep = " "
 	usado := 0
 	var parts []string
@@ -545,8 +493,6 @@ func renderFooter(quitting bool, showHelp bool, activeTab int, ancho int) string
 		linea += theme.FooterDescStyle.Render("…")
 	}
 
-	// Se recorta al ancho de la columna: sin esto el footer podía medir más que
-	// la tarjeta y desbordar el borde de la terminal.
 	linea = ansi.Truncate(linea, ancho, "…")
 	if w := lipgloss.Width(linea); w < ancho {
 		linea += strings.Repeat(" ", ancho-w)

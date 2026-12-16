@@ -1,6 +1,6 @@
 # Contributing to SNet
 
-First off, thanks for taking the time to contribute! 🎉
+First off, thanks for taking the time to contribute!
 
 ## Code of Conduct
 

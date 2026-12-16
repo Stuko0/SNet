@@ -8,9 +8,7 @@ import (
 )
 
 func TestBuildConnTableMapsRealNames(t *testing.T) {
-	// Nombre más largo que la columna: la celda se trunca pero keyByRow debe
-	// conservar el nombre real, si no toda acción (conectar/editar/borrar)
-	// fallaba con "no such connection".
+
 	largos := []network.Connection{
 		{Name: "Wired connection con un nombre larguísimo que no entra", Type: "ethernet", Device: "enp0s3"},
 		{Name: "MiWiFi", Type: "wifi", Device: "wlp0s20f3", Active: true, Autoconnect: true},
@@ -51,7 +49,7 @@ func TestGetSelectedNameUsaCursorNoLaFila(t *testing.T) {
 		t.Errorf("getSelectedName() = %q, se esperaba %q", got, conns[0].Name)
 	}
 	if !m.selectedIsWiFi() {
-		// con el cursor en 0 debe ser ethernet
+
 		t.Log("cursor 0 no es WiFi (correcto)")
 	}
 	m.table.MoveDown(1)
@@ -83,7 +81,7 @@ func TestCortarPorAnchoPlanoRuneSafe(t *testing.T) {
 }
 
 func TestCortaEstilosLargosSinDesbordar(t *testing.T) {
-	// Fila del formulario de alta VPN con un valor muy largo.
+
 	row := "▸  " + "Nombre:" + " " + strings.Repeat("x", 200)
 	got := cortarPorAncho(row, 72)
 	if ancho := visibleWidth(got); ancho > 72 {
@@ -95,7 +93,7 @@ func TestCortaEstilosLargosSinDesbordar(t *testing.T) {
 }
 
 func TestWrapTextoNoDesbordaPanel(t *testing.T) {
-	psk := strings.Repeat("a", 63) // largo típico de una PSK WPA2
+	psk := strings.Repeat("a", 63)
 	wrapped := wrapTexto(psk, 54)
 	for _, linea := range strings.Split(wrapped, "\n") {
 		if n := len([]rune(linea)); n > 54 {

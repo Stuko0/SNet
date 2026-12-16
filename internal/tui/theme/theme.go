@@ -2,22 +2,21 @@ package theme
 
 import (
 	"github.com/charmbracelet/lipgloss"
+	"github.com/lrstanley/go-nf/glyphs/fa"
 )
 
-// Colores primarios (Rosé Pine Dawn/Moon)
 var (
-	ColorPrimary   = lipgloss.AdaptiveColor{Light: "#907aa9", Dark: "#c4a7e7"} // Iris
-	ColorSecondary = lipgloss.AdaptiveColor{Light: "#56949f", Dark: "#9ccfd8"} // Foam (Verde/Cyan pastel)
-	ColorDanger    = lipgloss.AdaptiveColor{Light: "#b4637a", Dark: "#eb6f92"} // Love (Rojo/Rosa)
-	ColorWarning   = lipgloss.AdaptiveColor{Light: "#ea9d34", Dark: "#f6c177"} // Gold (Amarillo)
-	ColorMuted     = lipgloss.AdaptiveColor{Light: "#9893a5", Dark: "#6e6a86"} // Muted
-	ColorText      = lipgloss.AdaptiveColor{Light: "#575279", Dark: "#e0def4"} // Text
-	ColorSubtle    = lipgloss.AdaptiveColor{Light: "#797593", Dark: "#908caa"} // Subtle
-	ColorSurface   = lipgloss.AdaptiveColor{Light: "#fffaf3", Dark: "#2a273f"} // Surface
-	ColorBorder    = lipgloss.AdaptiveColor{Light: "#f2e9e1", Dark: "#393552"} // Overlay
+	ColorPrimary   = lipgloss.AdaptiveColor{Light: "#907aa9", Dark: "#c4a7e7"}
+	ColorSecondary = lipgloss.AdaptiveColor{Light: "#56949f", Dark: "#9ccfd8"}
+	ColorDanger    = lipgloss.AdaptiveColor{Light: "#b4637a", Dark: "#eb6f92"}
+	ColorWarning   = lipgloss.AdaptiveColor{Light: "#ea9d34", Dark: "#f6c177"}
+	ColorMuted     = lipgloss.AdaptiveColor{Light: "#9893a5", Dark: "#6e6a86"}
+	ColorText      = lipgloss.AdaptiveColor{Light: "#575279", Dark: "#e0def4"}
+	ColorSubtle    = lipgloss.AdaptiveColor{Light: "#797593", Dark: "#908caa"}
+	ColorSurface   = lipgloss.AdaptiveColor{Light: "#fffaf3", Dark: "#2a273f"}
+	ColorBorder    = lipgloss.AdaptiveColor{Light: "#f2e9e1", Dark: "#393552"}
 )
 
-// Estilos globales
 var (
 	AppStyle = lipgloss.NewStyle().
 			Padding(0, 1)
@@ -31,8 +30,6 @@ var (
 			Foreground(ColorPrimary).
 			Bold(true)
 
-	// Tabs: sin padding izquierdo, para que el texto de la primera pestaña
-	// alinee con el borde de la tarjeta y del header.
 	TabStyle = lipgloss.NewStyle().
 			Padding(0, 2, 0, 0).
 			Foreground(ColorSubtle)
@@ -47,7 +44,6 @@ var (
 			Foreground(ColorBorder).
 			SetString("│")
 
-	// Barra de estado (footer)
 	FooterStyle = lipgloss.NewStyle().
 			Foreground(ColorPrimary)
 
@@ -58,7 +54,6 @@ var (
 	FooterDescStyle = lipgloss.NewStyle().
 			Foreground(ColorSubtle)
 
-	// Tarjetas / paneles
 	CardStyle = lipgloss.NewStyle().
 			Border(lipgloss.ThickBorder()).
 			BorderForeground(ColorBorder).
@@ -70,7 +65,6 @@ var (
 			Bold(true).
 			MarginBottom(1)
 
-	// Labels y valores
 	LabelStyle = lipgloss.NewStyle().
 			Foreground(ColorSubtle).
 			Width(14).
@@ -79,12 +73,10 @@ var (
 	ValueStyle = lipgloss.NewStyle().
 			Foreground(ColorText)
 
-	// Estados
 	StatusOnline  = lipgloss.NewStyle().Foreground(ColorSecondary).SetString("●")
 	StatusOffline = lipgloss.NewStyle().Foreground(ColorDanger).SetString("●")
 	StatusLimited = lipgloss.NewStyle().Foreground(ColorWarning).SetString("●")
 
-	// Error / Success banners
 	ErrorStyle = lipgloss.NewStyle().
 			Foreground(ColorDanger).
 			Bold(true)
@@ -97,7 +89,6 @@ var (
 			Foreground(ColorWarning).
 			Bold(true)
 
-	// Help overlay
 	HelpStyle = lipgloss.NewStyle().
 			Border(lipgloss.RoundedBorder()).
 			BorderForeground(ColorBorder).
@@ -118,16 +109,14 @@ var (
 			MarginLeft(2).
 			MarginRight(2)
 
-	// OutputHintStyle: barra de atajos dentro de una vista (más tenue que el footer global)
 	OutputHintStyle = lipgloss.NewStyle().
 			Foreground(ColorSubtle)
 )
 
-// TabTitles son los nombres de las pestañas
 var TabTitles = []string{
-	" 󰣺 Estado ",
-	" 󰤨 Wi-Fi  ",
-	" 󰆓 Guardadas ",
-	" 󰒄 VPN   ",
-	" 󰈀 Hotspot ",
+	" " + fa.Terminal.String() + " Estado ",
+	" " + fa.Signal.String() + " Wi-Fi  ",
+	" " + fa.Database.String() + " Guardadas ",
+	" " + fa.Shield.String() + " VPN   ",
+	" " + fa.Bolt.String() + " Hotspot ",
 }

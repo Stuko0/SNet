@@ -12,23 +12,13 @@ import (
 	"time"
 )
 
-// Timeouts por tipo de operación. Las consultas responden en menos de un
-// segundo en un sistema sano; las operaciones que activan red tardan más porque
-// esperan DHCP/802.1X/handshake. Antes no había ninguno: si nmcli se colgaba
-// (AP que no responde, servidor VPN caído), la TUI quedaba congelada para
-// siempre, porque Bubble Tea espera a que el comando termine.
 const (
-	timeoutQuery       = 10 * time.Second // lecturas: status, list, show
-	timeoutConnect     = 45 * time.Second // escaneo y conexión Wi-Fi
-	timeoutVPNActivate = 60 * time.Second // subir/bajar túneles
-	timeoutModify      = 20 * time.Second // cambios de config y borrados
+	timeoutQuery       = 10 * time.Second
+	timeoutConnect     = 45 * time.Second
+	timeoutVPNActivate = 60 * time.Second
+	timeoutModify      = 20 * time.Second
 )
 
-// timeoutFor deduce el timeout según los argumentos de nmcli: el verbo y el tipo
-// de objeto determinan cuánto puede tardar.
-//
-// SNeT_TEST_TIMEOUT_MS permite forzar un valor fijo. Se usa en los tests E2E
-// para no esperar 10s reales, y sirve para diagnosticar en un equipo lento.
 func timeoutFor(args []string) time.Duration {
 	if v := os.Getenv("SNet_TEST_TIMEOUT_MS"); v != "" {
 		if ms, err := strconv.Atoi(v); err == nil && ms > 0 {
@@ -39,16 +29,14 @@ func timeoutFor(args []string) time.Duration {
 	joined := strings.Join(args, " ")
 
 	switch {
-	// Activación de VPN: handshake contra un servidor remoto.
+
 	case strings.Contains(joined, "vpn-type") ||
 		(strings.Contains(joined, "connection up") && strings.Contains(joined, "vpn")):
 		return timeoutVPNActivate
 
-	// Wi-Fi: escaneo + asociación + DHCP + EAP.
 	case strings.Contains(joined, "wifi connect"), strings.Contains(joined, "wifi list"):
 		return timeoutConnect
 
-	// Modificaciones de perfil y activación de conexiones.
 	case strings.Contains(joined, "connection add"),
 		strings.Contains(joined, "connection modify"),
 		strings.Contains(joined, "connection delete"),
@@ -62,43 +50,34 @@ func timeoutFor(args []string) time.Duration {
 	return timeoutQuery
 }
 
-// runCmd ejecuta nmcli con un timeout y devuelve stdout.
-//
-// El timeout se deduce de los argumentos (ver timeoutFor). Si nmcli no responde
-// a tiempo se mata el proceso y se devuelve un error tipado, para que la UI
-// pueda explicar qué pasó en vez de quedarse cargando indefinidamente.
 func runCmd(args ...string) (string, error) {
 	return runCmdTimeout(timeoutFor(args), args...)
 }
 
-// runCmdTimeout permite forzar un timeout explícito (usado en los tests).
 func runCmdTimeout(timeout time.Duration, args ...string) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 
 	cmd := exec.CommandContext(ctx, "nmcli", args...)
 	cmd.Env = append(cmd.Environ(), "LC_ALL=C")
-	// nmcli es un binario real (no un script), pero si algo lo envuelve —un
-	// wrapper, un sandbox, o el fake de los tests— matar sólo al padre deja
-	// huérfanos los hijos. Poner al proceso en su propio grupo y matar el grupo
-	// entero evita que queden `sleep`/`dhclient` colgados.
+
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	cmd.Cancel = func() error {
 		if cmd.Process == nil {
 			return nil
 		}
-		// Negativo = todo el grupo de procesos.
+
 		if err := syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL); err != nil {
 			return cmd.Process.Kill()
 		}
 		return nil
 	}
-	// Tope duro: si el kill del grupo no alcanza, no esperar indefinidamente.
+
 	cmd.WaitDelay = 2 * time.Second
 
 	out, err := cmd.Output()
 	if err != nil {
-		// Distinguir el deadline agotado del fallo normal de nmcli.
+
 		if ctx.Err() == context.DeadlineExceeded {
 			return "", &NmcliError{
 				Args:    args,
@@ -114,23 +93,16 @@ func runCmdTimeout(timeout time.Duration, args ...string) (string, error) {
 	return strings.TrimRight(string(out), "\n"), nil
 }
 
-// NmcliError representa un error de nmcli
 type NmcliError struct {
 	Args     []string
 	ExitCode int
 	Stderr   string
-	// Timeout queda en 0 salvo que el comando se haya agotado.
+
 	Timeout time.Duration
 }
 
-// IsTimeout informa si el error fue por agotamiento del deadline.
 func (e *NmcliError) IsTimeout() bool { return e.Timeout > 0 }
 
-// Error devuelve el mensaje para el usuario, en español y sin secretos.
-//
-// Antes concatenaba TODOS los argumentos, así que una operación con contraseña
-// (`device wifi connect Casa password hunter2`) imprimía el secreto en pantalla.
-// Ahora delega en userMessage, que no expone argumentos.
 func (e *NmcliError) Error() string {
 	if msg := userMessage(e); msg != "" {
 		return msg
@@ -138,7 +110,6 @@ func (e *NmcliError) Error() string {
 	return "nmcli: " + sanitizeStderr(e.Stderr)
 }
 
-// Debug devuelve el comando completo (con secretos redactados) para logs.
 func (e *NmcliError) Debug() string {
 	var b strings.Builder
 	b.WriteString("nmcli ")
@@ -153,7 +124,6 @@ func (e *NmcliError) Debug() string {
 	return b.String()
 }
 
-// GetGeneralStatus retorna el estado general de NetworkManager
 func (c *NmcliClient) GetGeneralStatus() string {
 	out, err := runCmd("general", "status")
 	if err != nil {
@@ -162,7 +132,6 @@ func (c *NmcliClient) GetGeneralStatus() string {
 	return out
 }
 
-// GetConnectivity retorna el estado de conectividad
 func (c *NmcliClient) GetConnectivity() ConnectivityStatus {
 	out, err := runCmd("networking", "connectivity")
 	if err != nil {
@@ -182,7 +151,6 @@ func (c *NmcliClient) GetConnectivity() ConnectivityStatus {
 	}
 }
 
-// GetActiveConnection obtiene detalles de la conexión activa
 func (c *NmcliClient) GetActiveConnection() (*NetworkState, error) {
 	state := &NetworkState{
 		Connectivity: c.GetConnectivity(),
@@ -203,7 +171,7 @@ func (c *NmcliClient) GetActiveConnection() (*NetworkState, error) {
 		if isVPNSection(iftype) {
 			state.ActiveVPNs = append(state.ActiveVPNs, name)
 		} else if iftype == "802-11-wireless" || iftype == "802-3-ethernet" || iftype == "wifi" || iftype == "ethernet" {
-			// Some nmcli versions report wifi/ethernet, others 802-11-wireless/802-3-ethernet
+
 			state.ActiveDevice = device
 			if iftype == "802-11-wireless" || iftype == "wifi" {
 				state.ActiveType = "wifi"
@@ -253,7 +221,6 @@ func (c *NmcliClient) GetActiveConnection() (*NetworkState, error) {
 	return state, nil
 }
 
-// ScanWiFi escanea redes Wi-Fi y devuelve la lista
 func (c *NmcliClient) ScanWiFi(rescan bool) ([]WiFiNetwork, error) {
 	args := []string{"-t", "-f", "SSID,BSSID,SECURITY,SIGNAL,FREQ,CHAN,MODE", "device", "wifi", "list"}
 	if rescan {
@@ -300,7 +267,6 @@ func (c *NmcliClient) ScanWiFi(rescan bool) ([]WiFiNetwork, error) {
 	return networks, nil
 }
 
-// getKnownSSIDs devuelve un set de SSIDs que ya tienen conexión guardada
 func getKnownSSIDs() map[string]bool {
 	out, err := runCmd("-t", "-f", "NAME,TYPE", "connection", "show")
 	if err != nil {
@@ -316,7 +282,6 @@ func getKnownSSIDs() map[string]bool {
 	return result
 }
 
-// GetConnections lista todas las conexiones guardadas
 func (c *NmcliClient) GetConnections() ([]Connection, error) {
 	out, err := runCmd("-t", "-f", "NAME,UUID,TYPE,DEVICE,AUTOCONNECT", "connection", "show")
 	if err != nil {
@@ -357,7 +322,6 @@ func getActiveConnNames() map[string]bool {
 	return result
 }
 
-// GetVPNs lista las conexiones VPN
 func (c *NmcliClient) GetVPNs() ([]VPNConnection, error) {
 	out, err := runCmd("-t", "-f", "NAME,UUID,TYPE,DEVICE,AUTOCONNECT", "connection", "show")
 	if err != nil {
@@ -395,7 +359,6 @@ func isVPNSection(t string) bool {
 	return false
 }
 
-// ConnectToWiFi se conecta a una red Wi-Fi
 func (c *NmcliClient) ConnectToWiFi(ssid, password string) error {
 	if password == "" {
 		_, err := runCmd("device", "wifi", "connect", ssid)
@@ -405,29 +368,20 @@ func (c *NmcliClient) ConnectToWiFi(ssid, password string) error {
 	return err
 }
 
-// Disconnect desconecta un dispositivo
 func (c *NmcliClient) Disconnect(device string) error {
 	_, err := runCmd("device", "disconnect", device)
 	return err
 }
 
-// DeleteConnection elimina una conexión guardada
 func (c *NmcliClient) DeleteConnection(name string) error {
 	_, err := runCmd("connection", "delete", name)
 	return err
 }
 
-// DefaultClient is the package-level client used by convenience functions.
-//
-// Es swappable para poder testear las vistas sin nmcli real (ver SetClient).
 var DefaultClient Client = &NmcliClient{}
 
 var clientMu sync.RWMutex
 
-// SetClient reemplaza el cliente usado por las funciones del paquete. Devuelve
-// una función para restaurar el anterior, pensada para `defer` en los tests:
-//
-//	defer network.SetClient(mock)()
 func SetClient(c Client) func() {
 	clientMu.Lock()
 	anterior := DefaultClient
@@ -441,14 +395,12 @@ func SetClient(c Client) func() {
 	}
 }
 
-// ResetClient vuelve al cliente real (nmcli).
 func ResetClient() {
 	clientMu.Lock()
 	DefaultClient = &NmcliClient{}
 	clientMu.Unlock()
 }
 
-// Cliente devuelve el cliente activo de forma segura para concurrencia.
 func Cliente() Client {
 	clientMu.RLock()
 	defer clientMu.RUnlock()

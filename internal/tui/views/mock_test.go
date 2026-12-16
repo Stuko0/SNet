@@ -9,10 +9,6 @@ import (
 	"github.com/Stuko0/SNet/internal/network"
 )
 
-// Estos tests demuestran el objetivo de la fase: ejercitar las vistas SIN nmcli
-// ni red real. Antes los tests de UI dependían de la máquina donde corrían.
-
-// conMock instala un MockClient durante el test y restaura el real al terminar.
 func conMock(t *testing.T) *network.MockClient {
 	t.Helper()
 	mock := &network.MockClient{}
@@ -20,8 +16,6 @@ func conMock(t *testing.T) *network.MockClient {
 	return mock
 }
 
-// TestVistaSavedCargaDesdeElMock: la lista se puebla desde datos inyectados, sin
-// tocar la red.
 func TestVistaSavedCargaDesdeElMock(t *testing.T) {
 	mock := conMock(t)
 	mock.Connections = []network.Connection{
@@ -51,7 +45,6 @@ func TestVistaSavedCargaDesdeElMock(t *testing.T) {
 	}
 }
 
-// TestVistaSavedErrorDelMockSeTraduce: un error del backend llega traducido.
 func TestVistaSavedErrorDelMockSeTraduce(t *testing.T) {
 	mock := conMock(t)
 	mock.ConnsErr = &network.NmcliError{
@@ -74,7 +67,6 @@ func TestVistaSavedErrorDelMockSeTraduce(t *testing.T) {
 	}
 }
 
-// TestVistaDashboardConMock: el panel refleja el estado inyectado.
 func TestVistaDashboardConMock(t *testing.T) {
 	mock := conMock(t)
 	mock.ActiveState = &network.NetworkState{
@@ -106,7 +98,6 @@ func TestVistaDashboardConMock(t *testing.T) {
 	}
 }
 
-// TestVistaDashboardErrorConMock.
 func TestVistaDashboardErrorConMock(t *testing.T) {
 	mock := conMock(t)
 	mock.StateErr = errors.New("nmcli no responde")
@@ -121,8 +112,6 @@ func TestVistaDashboardErrorConMock(t *testing.T) {
 	}
 }
 
-// TestVistaWifiEscaneoConMock: la tabla se arma desde las redes inyectadas,
-// incluidas las que tienen ':' en el SSID.
 func TestVistaWifiEscaneoConMock(t *testing.T) {
 	mock := conMock(t)
 	mock.Networks = []network.WiFiNetwork{
@@ -149,7 +138,6 @@ func TestVistaWifiEscaneoConMock(t *testing.T) {
 	}
 }
 
-// TestVistaVPNConMock: la lista de VPN se puebla desde el mock.
 func TestVistaVPNConMock(t *testing.T) {
 	mock := conMock(t)
 	mock.VPNs = []network.VPNConnection{
@@ -166,7 +154,6 @@ func TestVistaVPNConMock(t *testing.T) {
 	}
 }
 
-// TestVistaHotspotConMock: el panel refleja un hotspot activo inyectado.
 func TestVistaHotspotConMock(t *testing.T) {
 	mock := conMock(t)
 	mock.Hotspot = &network.HotspotConfig{
@@ -186,7 +173,6 @@ func TestVistaHotspotConMock(t *testing.T) {
 	}
 }
 
-// TestDesconectarUsaElMock: la acción 'x' del dashboard llega al cliente.
 func TestDesconectarUsaElMock(t *testing.T) {
 	mock := conMock(t)
 	mock.ActiveState = &network.NetworkState{
@@ -201,7 +187,7 @@ func TestDesconectarUsaElMock(t *testing.T) {
 	if cmd == nil {
 		t.Fatal("'x' no disparó comando")
 	}
-	// Ejecutar el batch para que efectivamente llame al cliente.
+
 	if batch, ok := cmd().(tea.BatchMsg); ok {
 		for _, c := range batch {
 			if c != nil {
@@ -215,7 +201,6 @@ func TestDesconectarUsaElMock(t *testing.T) {
 	}
 }
 
-// TestRadioUsaElMock: el toggle de radio Wi-Fi llega al hook inyectado.
 func TestRadioUsaElMock(t *testing.T) {
 	estado := true
 	var pedidos []bool
@@ -226,7 +211,6 @@ func TestRadioUsaElMock(t *testing.T) {
 	)
 	t.Cleanup(restaurar)
 
-	// La radio debe consultarse a través del hook.
 	if !network.IsWiFiEnabled() {
 		t.Error("IsWiFiEnabled debería reflejar el hook")
 	}
@@ -241,8 +225,6 @@ func TestRadioUsaElMock(t *testing.T) {
 	}
 }
 
-// TestSetClientRestaura: el cliente original vuelve tras el test, para no
-// contaminar a los demás.
 func TestSetClientRestaura(t *testing.T) {
 	original := network.Cliente()
 

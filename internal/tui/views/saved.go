@@ -2,6 +2,7 @@ package views
 
 import (
 	"fmt"
+	"github.com/Stuko0/SNet/internal/icons"
 	"github.com/Stuko0/SNet/internal/network"
 	"github.com/Stuko0/SNet/internal/tui/theme"
 	"strings"
@@ -12,7 +13,6 @@ import (
 	"github.com/charmbracelet/lipgloss"
 )
 
-// Estados internos de la vista de conexiones guardadas
 type savedState int
 
 const (
@@ -25,7 +25,6 @@ const (
 	savedError
 )
 
-// SavedModel gestiona las conexiones guardadas de NetworkManager
 type SavedModel struct {
 	state    savedState
 	conns    []network.Connection
@@ -35,14 +34,12 @@ type SavedModel struct {
 	toastErr error
 	err      error
 	password string
-	// keyByRow mapea cada índice de fila de la tabla al nombre real de la
-	// conexión (la columna visible va truncada, no sirve para operar sobre nmcli).
+
 	keyByRow []string
-	// feedback del panel de contraseña (copiar al portapapeles)
+
 	pwdMsg    string
 	pwdMsgErr bool
 
-	// búsqueda y orden: con 34 conexiones la lista era inmanejable sin filtrar.
 	filtro filtroLista
 	orden  ordenLista
 }
@@ -68,10 +65,10 @@ type connListMsg struct {
 }
 
 type connActionMsg struct {
-	action string // "connect", "delete", "password"
+	action string
 	name   string
 	err    error
-	pwd    string // contraseña recuperada (action == "password")
+	pwd    string
 }
 
 func fetchConnections() tea.Msg {
@@ -109,8 +106,7 @@ func (m SavedModel) Update(msg tea.Msg) (SavedModel, tea.Cmd) {
 			break
 		}
 		m.conns = msg.conns
-		// Se reaplica el filtro/orden vigente para que refrescar no pierda la
-		// búsqueda que el usuario tenía activa.
+
 		m = m.rebuildTable()
 		m.err = nil
 		return m, nil
@@ -123,7 +119,7 @@ func (m SavedModel) Update(msg tea.Msg) (SavedModel, tea.Cmd) {
 				m.toast = fmt.Sprintf("Error al conectar %s: %s", msg.name, msgError(msg.err))
 				m.toastErr = msg.err
 			} else {
-				m.toast = fmt.Sprintf("✓ Conectado a %s", msg.name)
+				m.toast = icons.String(icons.IconCheck) + fmt.Sprintf(" Conectado a %s", msg.name)
 				m.toastErr = nil
 
 				return m, fetchConnections
@@ -134,7 +130,7 @@ func (m SavedModel) Update(msg tea.Msg) (SavedModel, tea.Cmd) {
 				m.toast = fmt.Sprintf("Error al eliminar %s: %s", msg.name, msgError(msg.err))
 				m.toastErr = msg.err
 			} else {
-				m.toast = fmt.Sprintf("✓ Eliminada: %s", msg.name)
+				m.toast = icons.String(icons.IconCheck) + fmt.Sprintf(" Eliminada: %s", msg.name)
 				m.toastErr = nil
 
 				return m, fetchConnections
@@ -180,14 +176,13 @@ func (m SavedModel) Update(msg tea.Msg) (SavedModel, tea.Cmd) {
 				m.pwdMsg = ""
 				m.pwdMsgErr = false
 			case "c":
-				// No romper el panel: se deja la contraseña en el portapapeles
-				// y se confirma en el hint.
+
 				if m.password != "" {
 					if err := clipboardCopy(m.password); err != nil {
-						m.pwdMsg = "✗ No se pudo copiar: " + err.Error()
+						m.pwdMsg = icons.String(icons.IconClose) + " No se pudo copiar: " + err.Error()
 						m.pwdMsgErr = true
 					} else {
-						m.pwdMsg = "✓ Contraseña copiada al portapapeles"
+						m.pwdMsg = icons.String(icons.IconCheck) + " Contraseña copiada al portapapeles"
 						m.pwdMsgErr = false
 					}
 				}
@@ -202,21 +197,17 @@ func (m SavedModel) Update(msg tea.Msg) (SavedModel, tea.Cmd) {
 	return m, nil
 }
 
-// handleFiltroKey procesa el teclado mientras el buscador está abierto.
-//
-// Enter y Esc cierran el buscador conservando/limpiando el filtro: mantener el
-// filtro al cerrar permite navegar y conectar sobre los resultados filtrados.
 func (m SavedModel) handleFiltroKey(msg tea.KeyMsg) (SavedModel, tea.Cmd) {
 	switch msg.String() {
 	case "enter":
-		// Cerrar el input pero conservar el filtro aplicado.
+
 		m.filtro.activo = false
 		m.filtro.input.Blur()
 		m = m.rebuildTable()
 		return m, nil
 
 	case "esc":
-		// Cancelar y limpiar el filtro.
+
 		m.filtro.cerrar()
 		m = m.rebuildTable()
 		return m, nil
@@ -233,8 +224,7 @@ func (m SavedModel) handleFiltroKey(msg tea.KeyMsg) (SavedModel, tea.Cmd) {
 		return m, nil
 
 	default:
-		// Escribir re-filtra en vivo: con listas largas conviene ver el
-		// resultado mientras se tipea.
+
 		antes := m.filtro.consulta()
 		var cmd tea.Cmd
 		m.filtro.input, cmd = m.filtro.input.Update(msg)
@@ -262,8 +252,7 @@ func (m SavedModel) handleDeleteConfirm(msg tea.KeyMsg) (SavedModel, tea.Cmd) {
 }
 
 func (m SavedModel) handleIdleKey(msg tea.KeyMsg) (SavedModel, tea.Cmd) {
-	// Con el buscador abierto, todo el teclado va al input (incluidas las
-	// letras que en idle son atajos, como d/e/p/r).
+
 	if m.filtro.activo {
 		return m.handleFiltroKey(msg)
 	}
@@ -327,8 +316,7 @@ func (m SavedModel) handleIdleKey(msg tea.KeyMsg) (SavedModel, tea.Cmd) {
 		return m, nil
 
 	case "esc":
-		// Esc limpia un filtro que quedó aplicado tras cerrar el buscador con
-		// Enter; si no hay filtro, no hace nada (no debe cerrar la app).
+
 		if !m.filtro.vacio() {
 			m.filtro.cerrar()
 			m = m.rebuildTable()
@@ -350,9 +338,6 @@ func (m SavedModel) getSelectedName() string {
 	return m.keyByRow[idx]
 }
 
-// rebuildTable reaplica filtro y orden sobre las conexiones cargadas.
-// Se llama tras cada cambio de filtro/orden, no en cada tecla de escritura de
-// la tabla (eso reconstruía el modelo y perdía la selección).
 func (m SavedModel) rebuildTable() SavedModel {
 	visibles := filtrarYOrdenar(
 		m.conns,
@@ -365,7 +350,6 @@ func (m SavedModel) rebuildTable() SavedModel {
 	return m
 }
 
-// compararConexiones ordena según el criterio activo.
 func compararConexiones(a, b network.Connection, orden ordenLista) bool {
 	switch orden {
 	case ordenNombre:
@@ -376,7 +360,7 @@ func compararConexiones(a, b network.Connection, orden ordenLista) bool {
 		}
 		return strings.ToLower(a.Name) < strings.ToLower(b.Name)
 	case ordenEstado:
-		// Activas primero; dentro de cada grupo, por nombre.
+
 		if a.Active != b.Active {
 			return a.Active
 		}
@@ -385,7 +369,6 @@ func compararConexiones(a, b network.Connection, orden ordenLista) bool {
 	return false
 }
 
-// conexionesVisibles es la cantidad de filas tras filtrar.
 func (m SavedModel) conexionesVisibles() int { return len(m.keyByRow) }
 
 func (m SavedModel) getSelectedType() string {
@@ -413,13 +396,8 @@ type EditConnectionMsg struct {
 	Type string
 }
 
-// savedCardWidth es el ancho interior de la tarjeta de Guardadas. Todas las
-// ramas de View() deben usar el MISMO ancho: si los estados "Cargando..."
-// (que miden su ancho natural, ~29 cols) no lo fijan, la tarjeta salta de
-// tamaño al llegar los datos y la estructura se percibe rota.
 const savedCardWidth = 72
 
-// savedCard envuelve un contenido en la tarjeta con el ancho uniforme.
 func savedCard(contenido string) string {
 	return theme.CardStyle.
 		Width(savedCardWidth).
@@ -430,14 +408,14 @@ func (m SavedModel) View() string {
 	if m.state == savedLoading {
 		label := "Cargando conexiones..."
 		return savedCard(
-			theme.CardTitleStyle.Render("󰆓 Conexiones Guardadas") + "\n\n" +
+			theme.CardTitleStyle.Render(icons.String(icons.IconSaved)+" Conexiones Guardadas") + "\n\n" +
 				m.spinner.View() + " " + label,
 		)
 	}
 
 	if m.state == savedConnecting {
 		return savedCard(
-			theme.CardTitleStyle.Render("󰆓 Conexiones Guardadas") + "\n\n" +
+			theme.CardTitleStyle.Render(icons.String(icons.IconSaved)+" Conexiones Guardadas") + "\n\n" +
 				m.spinner.View() + " Conectando a " + m.getSelectedName() + "...",
 		)
 	}
@@ -448,9 +426,7 @@ func (m SavedModel) View() string {
 
 	if m.state == savedShowingPwd {
 		view := m.renderTableView()
-		// JoinVertical alinea al ancho del bloque más ancho y, si se fuerza con
-		// Width(), el redondeo del borde parte la línea en dos. MaxWidth acota
-		// sin estirar.
+
 		pwd := m.renderPasswordBox()
 		bloque := lipgloss.JoinVertical(lipgloss.Left, view, "", pwd)
 		return lipgloss.NewStyle().MaxWidth(innerWidth).Render(bloque)
@@ -465,12 +441,10 @@ func (m SavedModel) View() string {
 }
 
 const (
-	// ancho útil del panel de contenido: 80 cols - 4 de margen del AppStyle.
 	innerWidth = 76
-	// ancho interior del panel de contraseña.
+
 	pwdBoxWidth = 60
-	// suma de las columnas de la tabla de conexiones (usada también para
-	// reservar el alto del estado vacío y mantener el mismo ancho).
+
 	savedTableWidth = 28 + 10 + 14 + 6 + 6
 )
 
@@ -481,14 +455,13 @@ func (m SavedModel) renderPasswordBox() string {
 	}
 
 	header := lipgloss.NewStyle().Foreground(theme.ColorPrimary).Bold(true).
-		Render("🔑 Contraseña de " + nombre)
+		Render(icons.String(icons.IconKey) + " Contraseña de " + nombre)
 
 	var body string
 	if m.password == "" {
 		body = theme.WarningStyle.Render("Sin contraseña guardada para esta conexión")
 	} else {
-		// Se parte en varias líneas para que encaje dentro del panel (una PSK
-		// de 63+ chars desbordaba el borde).
+
 		body = theme.ValueStyle.Render(wrapTexto(m.password, pwdBoxWidth-10))
 	}
 
@@ -518,20 +491,18 @@ func (m SavedModel) renderPasswordBox() string {
 }
 
 func (m SavedModel) renderTableView() string {
-	title := theme.CardTitleStyle.Render("󰆓 Conexiones Guardadas")
+	title := theme.CardTitleStyle.Render(icons.String(icons.IconSaved) + " Conexiones Guardadas")
 
-	// El contador refleja el filtro activo y el criterio de orden.
 	stats := fmt.Sprintf("  %d conexiones", len(m.conns))
 	if !m.filtro.vacio() {
 		stats += fmt.Sprintf(" · %d de %d", m.conexionesVisibles(), len(m.conns))
 	}
-	// El orden se muestra aparte para no pegarlo al conteo ("34 conexionesorden").
+
 	if ind := indicadorOrden(m.orden); ind != "" {
 		stats += " · " + ind
 	}
 	stats += "    "
 
-	// Buscador abierto: se muestra el input debajo del título.
 	var buscador string
 	if m.filtro.activo {
 		buscador = "\n  " + theme.CardTitleStyle.Render("Buscar: ") + m.filtro.input.View()
@@ -539,16 +510,14 @@ func (m SavedModel) renderTableView() string {
 
 	var body string
 	if len(m.conns) == 0 {
-		// Ojo: theme.LabelStyle tiene Width(14)+Align(Right), pensado para
-		// etiquetas de campo. Usarlo acá estiraba la tarjeta a ~174 columnas,
-		// así que el mensaje usa estilos sin ancho fijo.
+
 		mensaje := lipgloss.NewStyle().Foreground(theme.ColorText).
 			Render("No hay conexiones guardadas") + "\n" +
 			theme.OutputHintStyle.Render("Presiona 'r' para refrescar")
 		body = "\n" + theme.TableStyle.Render(
 			lipgloss.Place(savedTableWidth, 3, lipgloss.Center, lipgloss.Center, mensaje))
 	} else if m.conexionesVisibles() == 0 {
-		// Hay conexiones pero ninguna coincide: no confundir con "no hay nada".
+
 		mensaje := lipgloss.NewStyle().Foreground(theme.ColorWarning).
 			Render("Ninguna conexión coincide con la búsqueda") + "\n" +
 			theme.OutputHintStyle.Render("Esc para limpiar el filtro")
@@ -568,10 +537,7 @@ func (m SavedModel) renderTableView() string {
 	if m.state == savedConfirmDelete {
 		helpText = "  Enter/y: Confirmar  Esc/n: Cancelar"
 	}
-	// Ojo con la concatenación: `body` ya termina en "\n" (viene de la tabla o
-	// del estado vacío) pero el `help` debe ir en su propia línea. Si la línea
-	// de atajos excede el ancho de la tarjeta, envolverla en vez de estirar el
-	// borde (medido: 98 columnas de atajos => tarjeta de 174 en un panel de 76).
+
 	help := theme.OutputHintStyle.Render(wrapTexto(helpText, savedCardWidth-6))
 
 	return savedCard(
@@ -582,7 +548,6 @@ func (m SavedModel) renderTableView() string {
 	)
 }
 
-// indicadorOrden describe el criterio activo sólo cuando no es el natural.
 func indicadorOrden(o ordenLista) string {
 	if o == ordenNatural {
 		return ""
@@ -602,7 +567,7 @@ func (m SavedModel) renderDeleteConfirm() string {
 		Width(50).
 		Render(
 			lipgloss.JoinVertical(lipgloss.Center,
-				lipgloss.NewStyle().Foreground(theme.ColorDanger).Bold(true).Render("🗑 Eliminar conexión"),
+				lipgloss.NewStyle().Foreground(theme.ColorDanger).Bold(true).Render(icons.String(icons.IconTrash)+" Eliminar conexión"),
 				"",
 				theme.ValueStyle.Render("¿Eliminar \""+sel+"\" de forma permanente?"),
 				"",
@@ -610,8 +575,6 @@ func (m SavedModel) renderDeleteConfirm() string {
 			),
 		)
 
-	// La barra de ayuda va arriba (la tabla real debajo) para que no cambie de
-	// posición al abrir/cerrar diálogos.
 	tableView := m.renderTableView()
 	return lipgloss.JoinVertical(lipgloss.Top,
 		tableView,
@@ -622,10 +585,10 @@ func (m SavedModel) renderDeleteConfirm() string {
 
 func (m SavedModel) renderToast() string {
 	var style lipgloss.Style
-	icon := "✓"
+	icon := icons.String(icons.IconCheck)
 	if m.toastErr != nil {
 		style = theme.ErrorStyle
-		icon = "✗"
+		icon = icons.String(icons.IconClose)
 	} else {
 		style = theme.SuccessStyle
 	}
@@ -633,11 +596,7 @@ func (m SavedModel) renderToast() string {
 }
 
 func buildConnTable(conns []network.Connection) (table.Model, []string) {
-	// El ancho total debe caber en savedCardWidth (72) menos el padding de
-	// CardStyle. table.Model añade ~5 columnas de separadores y padding, así
-	// que las columnas suman 60: 60+5=65 < 72-2*2=68. Antes sumaban 64 y la
-	// tabla desbordaba, partiendo la línea separadora y dejando el indicador
-	// de activo (●) en una fila propia.
+
 	columns := []table.Column{
 		{Title: "Nombre", Width: 26},
 		{Title: "Tipo", Width: 9},
@@ -672,9 +631,9 @@ func buildConnTable(conns []network.Connection) (table.Model, []string) {
 		if c.Active {
 			status = "●"
 		}
-		auto := "✓"
+		auto := icons.String(icons.IconCheck)
 		if !c.Autoconnect {
-			auto = "✗"
+			auto = icons.String(icons.IconClose)
 		}
 		rows = append(rows, table.Row{
 			cortarPorAnchoPlano(c.Name, 26),
@@ -692,15 +651,15 @@ func buildConnTable(conns []network.Connection) (table.Model, []string) {
 func connTypeIcon(t string) string {
 	switch t {
 	case "wifi":
-		return "󰤨 WiFi"
+		return icons.String(icons.IconWifi) + " WiFi"
 	case "ethernet":
-		return "🔌 Eth"
+		return icons.String(icons.IconPlug) + " Eth"
 	case "vpn", "openvpn":
-		return "󰒄 VPN"
+		return icons.String(icons.IconVPN) + " VPN"
 	case "wireguard":
-		return "󰒄 WG"
+		return icons.String(icons.IconVPN) + " WG"
 	case "bridge":
-		return "🔗 Br"
+		return icons.String(icons.IconLink) + " Br"
 	default:
 		if len(t) > 8 {
 			return t[:8]
