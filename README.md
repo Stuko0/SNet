@@ -2,6 +2,8 @@
 
 [![Go Version](https://img.shields.io/badge/Go-1.26%2B-00ADD8?style=flat-square)](https://go.dev/)
 [![License](https://img.shields.io/badge/license-Apache--2.0-green?style=flat-square)](LICENSE)
+[![Build](https://img.shields.io/github/actions/workflow/status/Stuko0/SNet/ci.yml?branch=main&style=flat-square)](https://github.com/Stuko0/SNet/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/Stuko0/SNet?style=flat-square)](https://github.com/Stuko0/SNet/releases)
 
 SNet is a terminal user interface for managing NetworkManager connections, written in Go.
 
@@ -38,7 +40,7 @@ sudo cp snet /usr/local/bin/
 
 ### From releases
 
-No releases have been published yet. Build from source using the instructions above.
+Download the latest binary from the [Releases page](https://github.com/Stuko0/SNet/releases), or build from source using the instructions above.
 
 ## Usage
 

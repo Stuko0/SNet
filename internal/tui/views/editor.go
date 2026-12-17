@@ -246,9 +246,7 @@ func setFieldValues(fields []Field, values map[string]string) {
 		}
 
 		if f.Setting == "vpn.secrets" {
-			if strings.HasPrefix(val, "password=") {
-				val = strings.TrimPrefix(val, "password=")
-			}
+			val = strings.TrimPrefix(val, "password=")
 		}
 
 		fields[i].Input.SetValue(val)

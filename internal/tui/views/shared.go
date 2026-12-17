@@ -4,8 +4,6 @@ import (
 	"strings"
 
 	"github.com/Stuko0/SNet/internal/network"
-	"github.com/Stuko0/SNet/internal/tui/theme"
-	"github.com/charmbracelet/bubbles/textinput"
 	"github.com/charmbracelet/lipgloss"
 )
 
@@ -56,22 +54,6 @@ func errorMessage(err error) string {
 		return ""
 	}
 	return network.UserMessage(err)
-}
-
-func isTimeout(err error) bool {
-	if err == nil {
-		return false
-	}
-	return network.UserMessage(err) == network.MsgTimeout
-}
-
-func newInputRow(focused bool, label string, input textinput.Model) string {
-	cursor := "  "
-	if focused {
-		cursor = lipgloss.NewStyle().Foreground(theme.ColorPrimary).Render("▸ ")
-	}
-	text := theme.LabelStyle.Render(label+":") + " " + input.View()
-	return truncateToWidth(cursor+text, 72)
 }
 
 func wrapText(s string, width int) string {

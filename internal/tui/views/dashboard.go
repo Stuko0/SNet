@@ -104,8 +104,11 @@ func (m DashboardModel) Update(msg tea.Msg) (DashboardModel, tea.Cmd) {
 		return m, nil
 
 	case wifiRadioMsg:
-		habilitado := msg.enabled
-		m.wifiEnabled = &habilitado
+		enabled := msg.enabled
+		m.wifiEnabled = &enabled
+		if msg.err != nil {
+			m.err = msg.err
+		}
 		return m, nil
 
 	case dashboardActionMsg:

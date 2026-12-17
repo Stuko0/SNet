@@ -383,9 +383,7 @@ func (m Model) renderHeader(width int) string {
 		theme.LogoStyle.Render(icons.String(icons.IconLogo)+" SNet"),
 		theme.TitleStyle.Render("v0.1.0"),
 	)
-	der := theme.LabelStyle.Render("NetworkManager TUI")
-
-	der = lipgloss.NewStyle().Foreground(theme.ColorSubtle).Render("NetworkManager TUI")
+	der := lipgloss.NewStyle().Foreground(theme.ColorSubtle).Render("NetworkManager TUI")
 
 	espacio := width - lipgloss.Width(izq) - lipgloss.Width(der)
 	if espacio < 1 {

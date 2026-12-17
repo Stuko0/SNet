@@ -66,19 +66,6 @@ func (f listFilter) query() string {
 
 func (f listFilter) isEmpty() bool { return f.query() == "" }
 
-func (f listFilter) matches(campos ...string) bool {
-	q := f.query()
-	if q == "" {
-		return true
-	}
-	for _, c := range campos {
-		if strings.Contains(strings.ToLower(c), q) {
-			return true
-		}
-	}
-	return false
-}
-
 type entryKey[T any] struct {
 	item   T
 	fields []string
@@ -121,33 +108,4 @@ func filterAndSort[T any](
 		result = append(result, e.item)
 	}
 	return result
-}
-
-func filterIndicator(f listFilter, mostrados, total int) string {
-	if f.isEmpty() {
-		return ""
-	}
-	return " · " + itoa(mostrados) + "/" + itoa(total) + " coinciden"
-}
-
-func itoa(n int) string {
-	if n == 0 {
-		return "0"
-	}
-	neg := n < 0
-	if neg {
-		n = -n
-	}
-	var b [20]byte
-	i := len(b)
-	for n > 0 {
-		i--
-		b[i] = byte('0' + n%10)
-		n /= 10
-	}
-	if neg {
-		i--
-		b[i] = '-'
-	}
-	return string(b[i:])
 }

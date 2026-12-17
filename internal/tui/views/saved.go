@@ -678,13 +678,3 @@ func connTypeIcon(t string) string {
 		return t
 	}
 }
-
-func truncateString(s string, max int) string {
-	if len(s) > max {
-		return s[:max-1] + "…"
-	}
-	if len(s) < max {
-		return s + strings.Repeat(" ", max-len(s))
-	}
-	return s
-}
