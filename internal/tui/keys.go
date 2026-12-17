@@ -1,8 +1,11 @@
 package tui
 
-import "github.com/charmbracelet/bubbles/key"
+import (
+	"github.com/charmbracelet/bubbles/key"
 
-// KeyMap define todas las teclas de la aplicación
+	"github.com/Stuko0/SNet/internal/i18n"
+)
+
 type KeyMap struct {
 	Quit     key.Binding
 	Help     key.Binding
@@ -22,59 +25,58 @@ type KeyMap struct {
 var Keys = KeyMap{
 	Quit: key.NewBinding(
 		key.WithKeys("ctrl+q", "q"),
-		key.WithHelp("Ctrl+q", "Salir"),
+		key.WithHelp("Ctrl+q", i18n.T("Salir")),
 	),
 	Help: key.NewBinding(
 		key.WithKeys("?"),
-		key.WithHelp("?", "Ayuda"),
+		key.WithHelp("?", i18n.T("Help")),
 	),
 	Refresh: key.NewBinding(
 		key.WithKeys("r"),
-		key.WithHelp("r", "Refrescar"),
+		key.WithHelp("r", i18n.T("Refresh")),
 	),
 	Tab: key.NewBinding(
 		key.WithKeys("tab"),
-		key.WithHelp("Tab", "Siguiente pestaña"),
+		key.WithHelp("Tab", i18n.T("Next tab")),
 	),
 	ShiftTab: key.NewBinding(
 		key.WithKeys("shift+tab"),
-		key.WithHelp("Shift+Tab", "Pestaña anterior"),
+		key.WithHelp("Shift+Tab", i18n.T("Previous tab")),
 	),
 	Enter: key.NewBinding(
 		key.WithKeys("enter"),
-		key.WithHelp("Enter", "Seleccionar"),
+		key.WithHelp("Enter", i18n.T("Select")),
 	),
 	Escape: key.NewBinding(
 		key.WithKeys("esc"),
-		key.WithHelp("Esc", "Volver"),
+		key.WithHelp("Esc", i18n.T("Back")),
 	),
 	Up: key.NewBinding(
 		key.WithKeys("up", "k"),
-		key.WithHelp("↑/k", "Arriba"),
+		key.WithHelp("↑/k", i18n.T("Up")),
 	),
 	Down: key.NewBinding(
 		key.WithKeys("down", "j"),
-		key.WithHelp("↓/j", "Abajo"),
+		key.WithHelp("↓/j", i18n.T("Down")),
 	),
 	Delete: key.NewBinding(
 		key.WithKeys("d"),
-		key.WithHelp("d", "Eliminar"),
+		key.WithHelp("d", i18n.T("Delete")),
 	),
 	Edit: key.NewBinding(
 		key.WithKeys("e"),
-		key.WithHelp("e", "Editar"),
+		key.WithHelp("e", i18n.T("Edit")),
 	),
 	New: key.NewBinding(
 		key.WithKeys("ctrl+n"),
-		key.WithHelp("Ctrl+n", "Nuevo"),
+		key.WithHelp("Ctrl+n", i18n.T("New")),
 	),
 	Back: key.NewBinding(
 		key.WithKeys("esc", "backspace"),
-		key.WithHelp("Esc", "Cancelar"),
+		key.WithHelp("Esc", i18n.T("Cancel")),
 	),
 }
 
-// FullHelp returns all keybindings for the help screen
 func (k KeyMap) FullHelp() []key.Binding {
 	return []key.Binding{
 		k.Tab, k.ShiftTab, k.Enter, k.Escape,

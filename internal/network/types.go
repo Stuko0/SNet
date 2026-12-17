@@ -2,9 +2,8 @@ package network
 
 import "fmt"
 
-// Client defines the interface for NetworkManager operations.
-// Implementations can wrap nmcli (production) or be mocked (tests).
 type Client interface {
+	GetGeneralStatus() string
 	GetConnectivity() ConnectivityStatus
 	GetActiveConnection() (*NetworkState, error)
 	ScanWiFi(rescan bool) ([]WiFiNetwork, error)
@@ -14,7 +13,8 @@ type Client interface {
 	Disconnect(device string) error
 	DeleteConnection(name string) error
 	GetConnectionPassword(name string) (string, error)
-	ModifyConnection(name, setting, value string) error
+	GetConnectionSettings(name string, settings ...string) (map[string]string, error)
+	ModifyConnection(name string, settings ...string) error
 	ConnectionUp(name string) error
 	ConnectionDown(name string) error
 	AddWiFiConnection(ssid, password string) error
@@ -27,25 +27,22 @@ type Client interface {
 	AddSSTPConnection(name, server, username, password string) error
 }
 
-// Ensure nmcliClient implements Client.
 var _ Client = (*NmcliClient)(nil)
 
-// NmcliClient is the production implementation backed by nmcli.
 type NmcliClient struct{}
 
 func NewClient() *NmcliClient { return &NmcliClient{} }
 
-// NetworkState representa el estado actual del sistema de red
 type NetworkState struct {
 	Connectivity   ConnectivityStatus
 	ActiveSSID     string
 	ActiveDevice   string
-	ActiveType     string // wifi, ethernet, tun, bridge
-	SignalStrength int    // 0-100
+	ActiveType     string
+	SignalStrength int
 	IPAddress      string
 	Gateway        string
 	DNSServers     []string
-	Speed          string // ej: "866.7 MBit/s"
+	Speed          string
 	ActiveVPNs     []string
 }
 
@@ -74,42 +71,38 @@ func (c ConnectivityStatus) String() string {
 	}
 }
 
-// WiFiNetwork representa una red Wi-Fi visible en el escaneo
 type WiFiNetwork struct {
 	SSID     string
 	BSSID    string
-	Security string // WPA2, WPA3, WEP, Open, etc
-	Signal   int    // 0-100
-	Freq     string // 2.4GHz, 5GHz, 6GHz
+	Security string
+	Signal   int
+	Freq     string
 	Channel  int
-	Known    bool // si ya existe una conexión guardada
-	Active   bool // si es la red actualmente conectada
+	Known    bool
+	Active   bool
 }
 
-// Connection representa una conexión guardada en NetworkManager
 type Connection struct {
 	Name        string
 	UUID        string
-	Type        string // wifi, ethernet, vpn, bridge, tun
+	Type        string
 	Device      string
 	Autoconnect bool
 	Active      bool
 }
 
-// VPNConnection representa una conexión VPN
 type VPNConnection struct {
 	Name        string
 	UUID        string
-	Type        string // openvpn, wireguard, l2tp, sstp, etc
+	Type        string
 	Active      bool
 	Autoconnect bool
 }
 
-// HotspotConfig representa la configuración de un hotspot
 type HotspotConfig struct {
 	SSID     string
 	Password string
-	Band     string // "a" (5GHz) o "bg" (2.4GHz)
+	Band     string
 	Iface    string
 	Active   bool
 	Clients  int

@@ -1,18 +1,90 @@
 package network
 
 import (
+	"context"
 	"fmt"
+	"os"
 	"os/exec"
+	"strconv"
 	"strings"
+	"sync"
+	"syscall"
+	"time"
 )
 
-// runCmd ejecuta nmcli y devuelve stdout
-func runCmd(args ...string) (string, error) {
+const (
+	timeoutQuery       = 10 * time.Second
+	timeoutConnect     = 45 * time.Second
+	timeoutVPNActivate = 60 * time.Second
+	timeoutModify      = 20 * time.Second
+)
 
-	cmd := exec.Command("nmcli", args...)
+func timeoutFor(args []string) time.Duration {
+	if v := os.Getenv("SNet_TEST_TIMEOUT_MS"); v != "" {
+		if ms, err := strconv.Atoi(v); err == nil && ms > 0 {
+			return time.Duration(ms) * time.Millisecond
+		}
+	}
+
+	joined := strings.Join(args, " ")
+
+	switch {
+
+	case strings.Contains(joined, "vpn-type") ||
+		(strings.Contains(joined, "connection up") && strings.Contains(joined, "vpn")):
+		return timeoutVPNActivate
+
+	case strings.Contains(joined, "wifi connect"), strings.Contains(joined, "wifi list"):
+		return timeoutConnect
+
+	case strings.Contains(joined, "connection add"),
+		strings.Contains(joined, "connection modify"),
+		strings.Contains(joined, "connection delete"),
+		strings.Contains(joined, "connection up"),
+		strings.Contains(joined, "connection down"),
+		strings.Contains(joined, "device disconnect"),
+		strings.Contains(joined, "radio wifi"):
+		return timeoutModify
+	}
+
+	return timeoutQuery
+}
+
+func runCmd(args ...string) (string, error) {
+	return runCmdTimeout(timeoutFor(args), args...)
+}
+
+func runCmdTimeout(timeout time.Duration, args ...string) (string, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	defer cancel()
+
+	cmd := exec.CommandContext(ctx, "nmcli", args...)
 	cmd.Env = append(cmd.Environ(), "LC_ALL=C")
+
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	cmd.Cancel = func() error {
+		if cmd.Process == nil {
+			return nil
+		}
+
+		if err := syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL); err != nil {
+			return cmd.Process.Kill()
+		}
+		return nil
+	}
+
+	cmd.WaitDelay = 2 * time.Second
+
 	out, err := cmd.Output()
 	if err != nil {
+
+		if ctx.Err() == context.DeadlineExceeded {
+			return "", &NmcliError{
+				Args:    args,
+				Timeout: timeout,
+				Stderr:  fmt.Sprintf("nmcli did not respond in %s (timeout)", timeout),
+			}
+		}
 		if exitErr, ok := err.(*exec.ExitError); ok {
 			return "", &NmcliError{Args: args, ExitCode: exitErr.ExitCode(), Stderr: string(exitErr.Stderr)}
 		}
@@ -21,18 +93,37 @@ func runCmd(args ...string) (string, error) {
 	return strings.TrimRight(string(out), "\n"), nil
 }
 
-// NmcliError representa un error de nmcli
 type NmcliError struct {
 	Args     []string
 	ExitCode int
 	Stderr   string
+
+	Timeout time.Duration
 }
+
+func (e *NmcliError) IsTimeout() bool { return e.Timeout > 0 }
 
 func (e *NmcliError) Error() string {
-	return "nmcli " + strings.Join(e.Args, " ") + ": " + e.Stderr
+	if msg := userMessage(e); msg != "" {
+		return msg
+	}
+	return "nmcli: " + sanitizeStderr(e.Stderr)
 }
 
-// GetGeneralStatus retorna el estado general de NetworkManager
+func (e *NmcliError) Debug() string {
+	var b strings.Builder
+	b.WriteString("nmcli ")
+	b.WriteString(redactArgs(e.Args))
+	if e.ExitCode != 0 {
+		fmt.Fprintf(&b, " (exit %d)", e.ExitCode)
+	}
+	if e.Stderr != "" {
+		b.WriteString(": ")
+		b.WriteString(sanitizeStderr(e.Stderr))
+	}
+	return b.String()
+}
+
 func (c *NmcliClient) GetGeneralStatus() string {
 	out, err := runCmd("general", "status")
 	if err != nil {
@@ -41,7 +132,6 @@ func (c *NmcliClient) GetGeneralStatus() string {
 	return out
 }
 
-// GetConnectivity retorna el estado de conectividad
 func (c *NmcliClient) GetConnectivity() ConnectivityStatus {
 	out, err := runCmd("networking", "connectivity")
 	if err != nil {
@@ -61,7 +151,6 @@ func (c *NmcliClient) GetConnectivity() ConnectivityStatus {
 	}
 }
 
-// GetActiveConnection obtiene detalles de la conexión activa
 func (c *NmcliClient) GetActiveConnection() (*NetworkState, error) {
 	state := &NetworkState{
 		Connectivity: c.GetConnectivity(),
@@ -73,16 +162,16 @@ func (c *NmcliClient) GetActiveConnection() (*NetworkState, error) {
 	}
 
 	for _, line := range strings.Split(out, "\n") {
-		parts := strings.Split(line, ":")
+		parts := splitTerse(line)
 		if len(parts) < 3 {
 			continue
 		}
 		name, iftype, device := parts[0], parts[1], parts[2]
-		
+
 		if isVPNSection(iftype) {
 			state.ActiveVPNs = append(state.ActiveVPNs, name)
 		} else if iftype == "802-11-wireless" || iftype == "802-3-ethernet" || iftype == "wifi" || iftype == "ethernet" {
-			// Some nmcli versions report wifi/ethernet, others 802-11-wireless/802-3-ethernet
+
 			state.ActiveDevice = device
 			if iftype == "802-11-wireless" || iftype == "wifi" {
 				state.ActiveType = "wifi"
@@ -94,45 +183,41 @@ func (c *NmcliClient) GetActiveConnection() (*NetworkState, error) {
 	}
 
 	if state.ActiveDevice != "" {
-
-		devInfo, _ := runCmd("-t", "-f", "IP4.ADDRESS,IP4.GATEWAY,IP4.DNS", "device", "show", state.ActiveDevice)
+		devInfo, _ := runCmd("-t", "-f", "GENERAL.STATE,IP4.ADDRESS,IP4.GATEWAY,IP4.DNS,GENERAL.SPEED,WIFI.SIGNAL", "device", "show", state.ActiveDevice)
 		for _, line := range strings.Split(devInfo, "\n") {
-			if strings.HasPrefix(line, "IP4.ADDRESS:") {
-				state.IPAddress = strings.TrimPrefix(line, "IP4.ADDRESS:")
-			}
-			if strings.HasPrefix(line, "IP4.GATEWAY:") {
-				state.Gateway = strings.TrimPrefix(line, "IP4.GATEWAY:")
-			}
-			if strings.HasPrefix(line, "IP4.DNS:") {
-				dns := strings.TrimPrefix(line, "IP4.DNS:")
-				if dns != "" {
-					state.DNSServers = append(state.DNSServers, dns)
+			key, val := terseDeviceField(line)
+			switch key {
+			case "IP4.ADDRESS":
+				state.IPAddress = val
+			case "IP4.GATEWAY":
+				state.Gateway = val
+			case "IP4.DNS":
+				if val != "" {
+					state.DNSServers = append(state.DNSServers, val)
 				}
-			}
-		}
-
-		if state.ActiveType == "wifi" {
-
-			speedOut, _ := runCmd("-t", "-f", "GENERAL.SPEED", "device", "show", state.ActiveDevice)
-			if strings.HasPrefix(speedOut, "GENERAL.SPEED:") {
-				state.Speed = strings.TrimPrefix(speedOut, "GENERAL.SPEED:")
-			}
-
-			signalOut, _ := runCmd("-t", "-f", "SSID,SIGNAL", "device", "wifi", "list", "--rescan", "no")
-			for _, line := range strings.Split(signalOut, "\n") {
-				parts := strings.Split(line, ":")
-				if len(parts) >= 2 && parts[0] == state.ActiveSSID {
-					fmt.Sscanf(parts[1], "%d", &state.SignalStrength)
-					break
-				}
+			case "GENERAL.SPEED":
+				state.Speed = val
+			case "WIFI.SIGNAL":
+				fmt.Sscanf(val, "%d", &state.SignalStrength)
 			}
 		}
 	}
 
 	return state, nil
 }
+func terseDeviceField(line string) (string, string) {
+	idx := strings.Index(line, ":")
+	if idx < 0 {
+		return "", ""
+	}
+	key := line[:idx]
+	val := line[idx+1:]
+	if bracket := strings.Index(key, "["); bracket >= 0 {
+		key = key[:bracket]
+	}
+	return key, val
+}
 
-// ScanWiFi escanea redes Wi-Fi y devuelve la lista
 func (c *NmcliClient) ScanWiFi(rescan bool) ([]WiFiNetwork, error) {
 	args := []string{"-t", "-f", "SSID,BSSID,SECURITY,SIGNAL,FREQ,CHAN,MODE", "device", "wifi", "list"}
 	if rescan {
@@ -153,7 +238,7 @@ func (c *NmcliClient) ScanWiFi(rescan bool) ([]WiFiNetwork, error) {
 	var networks []WiFiNetwork
 
 	for _, line := range lines {
-		parts := strings.Split(line, ":")
+		parts := splitTerse(line)
 		if len(parts) < 7 {
 			continue
 		}
@@ -179,7 +264,6 @@ func (c *NmcliClient) ScanWiFi(rescan bool) ([]WiFiNetwork, error) {
 	return networks, nil
 }
 
-// getKnownSSIDs devuelve un set de SSIDs que ya tienen conexión guardada
 func getKnownSSIDs() map[string]bool {
 	out, err := runCmd("-t", "-f", "NAME,TYPE", "connection", "show")
 	if err != nil {
@@ -187,7 +271,7 @@ func getKnownSSIDs() map[string]bool {
 	}
 	result := make(map[string]bool)
 	for _, line := range strings.Split(out, "\n") {
-		parts := strings.Split(line, ":")
+		parts := splitTerse(line)
 		if len(parts) >= 2 && parts[1] == "wifi" {
 			result[parts[0]] = true
 		}
@@ -195,19 +279,16 @@ func getKnownSSIDs() map[string]bool {
 	return result
 }
 
-// GetConnections lista todas las conexiones guardadas
 func (c *NmcliClient) GetConnections() ([]Connection, error) {
-	out, err := runCmd("-t", "-f", "NAME,UUID,TYPE,DEVICE,AUTOCONNECT", "connection", "show")
+	out, err := runCmd("-t", "-f", "NAME,UUID,TYPE,DEVICE,AUTOCONNECT,ACTIVE", "connection", "show")
 	if err != nil {
 		return nil, err
 	}
 
-	activeConns := getActiveConnNames()
-
 	var conns []Connection
 	for _, line := range strings.Split(out, "\n") {
-		parts := strings.Split(line, ":")
-		if len(parts) < 5 {
+		parts := splitTerse(line)
+		if len(parts) < 6 {
 			continue
 		}
 		conns = append(conns, Connection{
@@ -216,39 +297,22 @@ func (c *NmcliClient) GetConnections() ([]Connection, error) {
 			Type:        parts[2],
 			Device:      parts[3],
 			Autoconnect: parts[4] == "yes",
-			Active:      activeConns[parts[0]],
+			Active:      parts[5] == "yes",
 		})
 	}
 	return conns, nil
 }
 
-func getActiveConnNames() map[string]bool {
-	out, err := runCmd("-t", "-f", "NAME", "connection", "show", "--active")
-	if err != nil {
-		return nil
-	}
-	result := make(map[string]bool)
-	for _, name := range strings.Split(out, "\n") {
-		if name != "" {
-			result[name] = true
-		}
-	}
-	return result
-}
-
-// GetVPNs lista las conexiones VPN
 func (c *NmcliClient) GetVPNs() ([]VPNConnection, error) {
-	out, err := runCmd("-t", "-f", "NAME,UUID,TYPE,DEVICE,AUTOCONNECT", "connection", "show")
+	out, err := runCmd("-t", "-f", "NAME,UUID,TYPE,DEVICE,AUTOCONNECT,ACTIVE", "connection", "show")
 	if err != nil {
 		return nil, err
 	}
 
-	activeConns := getActiveConnNames()
-
 	var vpns []VPNConnection
 	for _, line := range strings.Split(out, "\n") {
-		parts := strings.Split(line, ":")
-		if len(parts) < 5 {
+		parts := splitTerse(line)
+		if len(parts) < 6 {
 			continue
 		}
 		if isVPNSection(parts[2]) {
@@ -256,7 +320,7 @@ func (c *NmcliClient) GetVPNs() ([]VPNConnection, error) {
 				Name:        parts[0],
 				UUID:        parts[1],
 				Type:        parts[2],
-				Active:      activeConns[parts[0]],
+				Active:      parts[5] == "yes",
 				Autoconnect: parts[4] == "yes",
 			})
 		}
@@ -274,7 +338,6 @@ func isVPNSection(t string) bool {
 	return false
 }
 
-// ConnectToWiFi se conecta a una red Wi-Fi
 func (c *NmcliClient) ConnectToWiFi(ssid, password string) error {
 	if password == "" {
 		_, err := runCmd("device", "wifi", "connect", ssid)
@@ -284,20 +347,44 @@ func (c *NmcliClient) ConnectToWiFi(ssid, password string) error {
 	return err
 }
 
-// Disconnect desconecta un dispositivo
 func (c *NmcliClient) Disconnect(device string) error {
 	_, err := runCmd("device", "disconnect", device)
 	return err
 }
 
-// DeleteConnection elimina una conexión guardada
 func (c *NmcliClient) DeleteConnection(name string) error {
 	_, err := runCmd("connection", "delete", name)
 	return err
 }
 
-// DefaultClient is the package-level client used by convenience functions.
-var DefaultClient = &NmcliClient{}
+var DefaultClient Client = &NmcliClient{}
+
+var clientMu sync.RWMutex
+
+func SetClient(c Client) func() {
+	clientMu.Lock()
+	previous := DefaultClient
+	DefaultClient = c
+	clientMu.Unlock()
+
+	return func() {
+		clientMu.Lock()
+		DefaultClient = previous
+		clientMu.Unlock()
+	}
+}
+
+func ResetClient() {
+	clientMu.Lock()
+	DefaultClient = &NmcliClient{}
+	clientMu.Unlock()
+}
+
+func Cliente() Client {
+	clientMu.RLock()
+	defer clientMu.RUnlock()
+	return DefaultClient
+}
 
 func GetGeneralStatus() string                    { return DefaultClient.GetGeneralStatus() }
 func GetConnectivity() ConnectivityStatus         { return DefaultClient.GetConnectivity() }
@@ -314,8 +401,8 @@ func GetConnectionPassword(name string) (string, error) {
 func GetConnectionSettings(name string, settings ...string) (map[string]string, error) {
 	return DefaultClient.GetConnectionSettings(name, settings...)
 }
-func ModifyConnection(name, setting, value string) error {
-	return DefaultClient.ModifyConnection(name, setting, value)
+func ModifyConnection(name string, settings ...string) error {
+	return DefaultClient.ModifyConnection(name, settings...)
 }
 func ConnectionUp(name string) error   { return DefaultClient.ConnectionUp(name) }
 func ConnectionDown(name string) error { return DefaultClient.ConnectionDown(name) }

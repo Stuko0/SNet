@@ -1,9 +1,64 @@
 package network
 
-import "strings"
+import (
+	"strings"
+	"sync"
+)
 
-// GetWiFiDevice retorna el nombre del dispositivo Wi-Fi activo, si existe.
+var (
+	radioMu       sync.RWMutex
+	wifiEnabledFn = func() bool { return isWiFiEnabledReal() }
+	radioToggleFn = func(enable bool) error { return radioToggleWiFiReal(enable) }
+	wifiDeviceFn  = func() string { return getWiFiDeviceReal() }
+)
+
+func SetRadioHooks(
+	enabled func() bool,
+	toggle func(enable bool) error,
+	device func() string,
+) func() {
+	radioMu.Lock()
+	prevEnabled, prevToggle, prevDevice := wifiEnabledFn, radioToggleFn, wifiDeviceFn
+	if enabled != nil {
+		wifiEnabledFn = enabled
+	}
+	if toggle != nil {
+		radioToggleFn = toggle
+	}
+	if device != nil {
+		wifiDeviceFn = device
+	}
+	radioMu.Unlock()
+
+	return func() {
+		radioMu.Lock()
+		wifiEnabledFn, radioToggleFn, wifiDeviceFn = prevEnabled, prevToggle, prevDevice
+		radioMu.Unlock()
+	}
+}
+
 func GetWiFiDevice() string {
+	radioMu.RLock()
+	fn := wifiDeviceFn
+	radioMu.RUnlock()
+	return fn()
+}
+
+func IsWiFiEnabled() bool {
+	radioMu.RLock()
+	fn := wifiEnabledFn
+	radioMu.RUnlock()
+	return fn()
+}
+
+func RadioToggleWiFi(enable bool) error {
+	radioMu.RLock()
+	fn := radioToggleFn
+	radioMu.RUnlock()
+	return fn(enable)
+}
+
+func getWiFiDeviceReal() string {
 	state, err := GetActiveConnection()
 	if err != nil {
 		return ""
@@ -25,8 +80,7 @@ func GetWiFiDevice() string {
 	return ""
 }
 
-// IsWiFiEnabled verifica si el Wi-Fi está habilitado.
-func IsWiFiEnabled() bool {
+func isWiFiEnabledReal() bool {
 	out, err := runCmd("-t", "-f", "WIFI", "general", "status")
 	if err != nil {
 		return false
@@ -34,8 +88,7 @@ func IsWiFiEnabled() bool {
 	return out == "enabled"
 }
 
-// RadioToggleWiFi activa o desactiva el Wi-Fi.
-func RadioToggleWiFi(enable bool) error {
+func radioToggleWiFiReal(enable bool) error {
 	action := "off"
 	if enable {
 		action = "on"
@@ -44,12 +97,10 @@ func RadioToggleWiFi(enable bool) error {
 	return err
 }
 
-// parseLines divide un string en líneas ignorando vacías.
 func parseLines(s string) []string {
 	return strings.Split(strings.TrimSpace(s), "\n")
 }
 
-// splitLine divide una línea de nmcli en campos.
 func splitLine(s string) []string {
 	return strings.Split(s, ":")
 }

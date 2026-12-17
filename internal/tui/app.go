@@ -1,22 +1,38 @@
 package tui
 
 import (
+	"strings"
+
+	"github.com/Stuko0/SNet/internal/config"
 	"github.com/Stuko0/SNet/internal/tui/theme"
 	"github.com/Stuko0/SNet/internal/tui/views"
 
 	"github.com/charmbracelet/bubbles/key"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
+
+	"github.com/Stuko0/SNet/internal/icons"
+
+	"github.com/Stuko0/SNet/internal/i18n"
 )
 
-// Model es el modelo principal de la aplicación
+const (
+	appPadding = 1
+
+	maxContentWidth = 100
+
+	minContentWidth = 76
+)
+
 type Model struct {
 	width     int
 	height    int
 	ready     bool
 	activeTab int
 
-	// Sub-modelos por vista
+	cfg *config.Config
+
 	dashboard views.DashboardModel
 	wifiList  views.WifiListModel
 	saved     views.SavedModel
@@ -25,19 +41,38 @@ type Model struct {
 
 	editor *views.EditorModel
 
-	// Overlays
 	showHelp bool
 	quitting bool
 }
 
 func NewModel() Model {
+
+	cfg, err := config.LoadConfig()
+	if err != nil || cfg == nil {
+		cfg = config.Default()
+	}
+
 	return Model{
+		cfg:       cfg,
+		activeTab: cfg.LastTab,
 		dashboard: views.NewDashboard(),
 		wifiList:  views.NewWifiList(),
 		saved:     views.NewSaved(),
 		vpnList:   views.NewVPNList(),
 		hotspot:   views.NewHotspot(),
 	}
+}
+
+func (m Model) saveConfig() {
+	if m.cfg == nil {
+		return
+	}
+	m.cfg.LastTab = m.activeTab
+	_ = config.SaveConfig(m.cfg)
+}
+
+func (m Model) SaveConfigHook() func() {
+	return func() { m.saveConfig() }
 }
 
 func (m Model) Init() tea.Cmd {
@@ -51,10 +86,7 @@ func (m Model) Init() tea.Cmd {
 }
 
 func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
-	// ==========================================================
-	// Editor overlay: intercept ALL messages while active
-	// (spinner ticks, settings load results, key presses, etc.)
-	// ==========================================================
+
 	if m.editor != nil {
 		return m.updateEditor(msg)
 	}
@@ -84,6 +116,8 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.quitting {
 			switch {
 			case keyMatches(msg, Keys.Quit):
+
+				m.saveConfig()
 				return m, tea.Quit
 			default:
 				m.quitting = false
@@ -92,20 +126,29 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 
 		switch {
+		case m.activeViewAcceptsText():
+			break
+
 		case keyMatches(msg, Keys.Quit):
 			m.quitting = true
 			return m, nil
 
 		case keyMatches(msg, Keys.Help):
+			if m.helpBlocked() {
+
+				break
+			}
 			m.showHelp = true
 			return m, nil
 
 		case keyMatches(msg, Keys.Tab):
 			m.activeTab = (m.activeTab + 1) % len(theme.TabTitles)
+			m.saveConfig()
 			return m, func() tea.Msg { return views.RefreshMsg{} }
 
 		case keyMatches(msg, Keys.ShiftTab):
 			m.activeTab = (m.activeTab - 1 + len(theme.TabTitles)) % len(theme.TabTitles)
+			m.saveConfig()
 			return m, func() tea.Msg { return views.RefreshMsg{} }
 
 		case keyMatches(msg, Keys.Refresh):
@@ -116,8 +159,8 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case tea.MouseMsg:
 		if msg.Action == tea.MouseActionRelease && msg.Button == tea.MouseButtonLeft {
-			if msg.Y == 1 { // Click en la fila de pestañas (Y=1 debido al header en Y=0)
-				x := 1 // Padding izquierdo de AppStyle
+			if msg.Y == 1 {
+				x := 1
 				for i, t := range theme.TabTitles {
 					var w int
 					if i == m.activeTab {
@@ -128,6 +171,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 					if msg.X >= x && msg.X < x+w {
 						if m.activeTab != i {
 							m.activeTab = i
+							m.saveConfig()
 							return m, func() tea.Msg { return views.RefreshMsg{} }
 						}
 						break
@@ -140,7 +184,6 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	var cmds []tea.Cmd
 
-	// Mensajes locales: solo a la vista activa
 	isLocal := false
 	switch msg.(type) {
 	case tea.KeyMsg, views.RefreshMsg:
@@ -165,54 +208,85 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			cmds = append(cmds, cmd)
 		}
 	} else {
-		// Mensajes globales (resultados en segundo plano, spinners): a todas las vistas
+
 		var cmd tea.Cmd
 		m.dashboard, cmd = m.dashboard.Update(msg)
-		if cmd != nil { cmds = append(cmds, cmd) }
+		if cmd != nil {
+			cmds = append(cmds, cmd)
+		}
 
 		m.wifiList, cmd = m.wifiList.Update(msg)
-		if cmd != nil { cmds = append(cmds, cmd) }
+		if cmd != nil {
+			cmds = append(cmds, cmd)
+		}
 
 		m.saved, cmd = m.saved.Update(msg)
-		if cmd != nil { cmds = append(cmds, cmd) }
+		if cmd != nil {
+			cmds = append(cmds, cmd)
+		}
 
 		m.vpnList, cmd = m.vpnList.Update(msg)
-		if cmd != nil { cmds = append(cmds, cmd) }
+		if cmd != nil {
+			cmds = append(cmds, cmd)
+		}
 
 		m.hotspot, cmd = m.hotspot.Update(msg)
-		if cmd != nil { cmds = append(cmds, cmd) }
+		if cmd != nil {
+			cmds = append(cmds, cmd)
+		}
 	}
 
 	return m, tea.Batch(cmds...)
 }
 
-// updateEditor maneja TODOS los mensajes mientras el editor overlay está activo
+func (m Model) activeViewAcceptsText() bool {
+	switch m.activeTab {
+	case 1:
+		return m.wifiList.AcceptsText()
+	case 2:
+		return m.saved.AcceptsText()
+	case 3:
+		return m.vpnList.AcceptsText()
+	case 4:
+		return m.hotspot.AcceptsText()
+	}
+	return false
+}
+
+func (m Model) helpBlocked() bool {
+	switch m.activeTab {
+	case 1:
+		return m.wifiList.IsPasswordState()
+	case 3:
+		return m.vpnList.IsAdding()
+	}
+	return false
+}
+
 func (m Model) updateEditor(msg tea.Msg) (tea.Model, tea.Cmd) {
-	// Escape sin cambios → cerrar editor
+
 	if keyMsg, ok := msg.(tea.KeyMsg); ok {
 		if keyMatches(keyMsg, Keys.Escape) && !m.editor.IsDone() {
 			m.editor = nil
 			return m, nil
 		}
-		// Quit desde el editor
+
 		if keyMatches(keyMsg, Keys.Quit) {
 			m.quitting = true
 			return m, nil
 		}
 	}
 
-	// Pasar el mensaje al editor
 	var cmd tea.Cmd
 	updatedEditor, cmd := m.editor.Update(msg)
 	m.editor = &updatedEditor
 
-	// Si el editor terminó (save ok/error) y fue la última tecla Escape → cerrar
 	if m.editor.IsDone() {
 		if keyMsg, ok := msg.(tea.KeyMsg); ok && keyMatches(keyMsg, Keys.Escape) {
 			m.editor = nil
 			return m, func() tea.Msg { return views.RefreshMsg{} }
 		}
-		// cualquier otra tecla: volver a editing (descartar toast)
+
 	}
 
 	return m, cmd
@@ -225,16 +299,20 @@ func (m Model) View() string {
 			Render("Inicializando SNet...")
 	}
 
-	header := lipgloss.JoinHorizontal(lipgloss.Center,
-		theme.LogoStyle.Render("󰣺 SNet"),
-		theme.TitleStyle.Render("v0.1.0"),
-		lipgloss.NewStyle().Width(m.width-18).Render(""),
-		theme.LabelStyle.Render("NetworkManager TUI"),
-	)
-
 	tabRow := renderTabs(m.activeTab)
 
-	// Contenido
+	contentWidth := m.width - 2*appPadding
+	if contentWidth > maxContentWidth {
+		contentWidth = maxContentWidth
+	}
+	if contentWidth < minContentWidth {
+		contentWidth = minContentWidth
+	}
+
+	if tabWidth := lipgloss.Width(renderTabs(0)); tabWidth > contentWidth {
+		contentWidth = tabWidth
+	}
+
 	var content string
 	switch m.activeTab {
 	case 0:
@@ -249,55 +327,89 @@ func (m Model) View() string {
 		content = m.hotspot.View()
 	}
 
-	contentWidth := m.width - 4
-	if contentWidth < 40 {
-		contentWidth = 40
+	content = lipgloss.NewStyle().
+		Width(contentWidth).
+		MaxWidth(contentWidth).
+		Render(content)
+
+	header := m.renderHeader(contentWidth)
+	footer := renderFooter(m.quitting, m.showHelp, m.activeTab, contentWidth)
+
+	normalize := func(s string) string {
+		lines := strings.Split(s, "\n")
+		for i, l := range lines {
+			if w := lipgloss.Width(l); w < contentWidth {
+				lines[i] = l + strings.Repeat(" ", contentWidth-w)
+			}
+		}
+		return strings.Join(lines, "\n")
 	}
-	content = lipgloss.NewStyle().Width(contentWidth).Render(content)
+
+	inner := lipgloss.JoinVertical(lipgloss.Left,
+		normalize(header),
+		normalize(tabRow),
+		normalize(content),
+		normalize(footer),
+	)
+
+	if m.width > contentWidth+2*appPadding {
+		inner = lipgloss.Place(m.width-2*appPadding, 0,
+			lipgloss.Center, lipgloss.Top, inner)
+	}
 
 	if m.editor != nil {
-		editorView := lipgloss.Place(m.width, m.height,
+		return lipgloss.Place(m.width, m.height,
 			lipgloss.Center, lipgloss.Center,
 			m.editor.View(),
 		)
-		return editorView
 	}
 
-	footer := renderFooter(m.quitting, m.showHelp, m.activeTab)
-
 	if m.showHelp {
-		helpView := renderHelp(m.width, m.height)
-		return helpView
+		return renderHelp(m.width, m.height)
 	}
 
 	if m.quitting {
-		quitView := lipgloss.NewStyle().
-			Border(lipgloss.RoundedBorder()).
-			BorderForeground(theme.ColorDanger).
-			Padding(1, 2).
-			Width(40).
-			Render(
-				lipgloss.JoinVertical(lipgloss.Center,
-					lipgloss.NewStyle().Foreground(theme.ColorDanger).Bold(true).Render("¿Salir de SNet?"),
-					"",
-					"Presiona "+keyStyle("Ctrl+q")+" para confirmar",
-					"o cualquier otra tecla para cancelar.",
-				),
-			)
 		return lipgloss.Place(m.width, m.height,
 			lipgloss.Center, lipgloss.Center,
-			quitView,
+			m.renderQuitConfirm(),
 		)
 	}
 
-	return theme.AppStyle.Render(
-		lipgloss.JoinVertical(lipgloss.Top,
-			header,
-			tabRow,
-			content,
-			footer,
-		),
+	return theme.AppStyle.Render(inner)
+}
+
+func (m Model) renderHeader(width int) string {
+	izq := lipgloss.JoinHorizontal(lipgloss.Center,
+		theme.LogoStyle.Render(icons.String(icons.IconLogo)+" SNet"),
+		theme.TitleStyle.Render("v0.1.0"),
 	)
+	der := lipgloss.NewStyle().Foreground(theme.ColorSubtle).Render("NetworkManager TUI")
+
+	espacio := width - lipgloss.Width(izq) - lipgloss.Width(der)
+	if espacio < 1 {
+		espacio = 1
+	}
+	return lipgloss.JoinHorizontal(lipgloss.Center,
+		izq,
+		lipgloss.NewStyle().Width(espacio).Render(""),
+		der,
+	)
+}
+
+func (m Model) renderQuitConfirm() string {
+	return lipgloss.NewStyle().
+		Border(lipgloss.RoundedBorder()).
+		BorderForeground(theme.ColorDanger).
+		Padding(1, 2).
+		Width(40).
+		Render(
+			lipgloss.JoinVertical(lipgloss.Center,
+				lipgloss.NewStyle().Foreground(theme.ColorDanger).Bold(true).Render(i18n.T("Quit SNet?")),
+				"",
+				i18n.T("Press ")+keyStyle("Ctrl+q")+i18n.T(" to confirm"),
+				i18n.T("or any other key to cancel."),
+			),
+		)
 }
 
 func renderTabs(active int) string {
@@ -312,103 +424,131 @@ func renderTabs(active int) string {
 	return lipgloss.JoinHorizontal(lipgloss.Top, tabs...)
 }
 
-func renderFooter(quitting bool, showHelp bool, activeTab int) string {
+func renderFooter(quitting bool, showHelp bool, activeTab int, width int) string {
 	if showHelp {
-		return theme.FooterStyle.Width(100).
-			Render("Presiona ? o Esc para cerrar la ayuda")
+		return theme.FooterStyle.Width(width).
+			Render(i18n.T("Press ? or Esc to close help"))
 	}
 	if quitting {
 		return ""
 	}
 
-	// Footer keys según vista activa
 	var keys []struct{ key, desc string }
 
 	switch activeTab {
 	case 0:
 		keys = []struct{ key, desc string }{
-			{"Tab", "Navegar"},
+			{"x", "Desconectar"},
+			{"w", "Wi-Fi on/off"},
 			{"r", "Refresh"},
-			{"?", "Ayuda"},
+			{"Tab", "Navigate"},
+			{"?", "Help"},
 			{"Ctrl+q", "Salir"},
 		}
 	case 1:
 		keys = []struct{ key, desc string }{
-			{"↑/↓", "Navegar"},
-			{"Enter", "Conectar"},
-			{"r", "Buscar"},
-			{"Tab", "Siguiente"},
-			{"?", "Ayuda"},
+			{"↑/↓", "Navigate"},
+			{"Enter", "Connect"},
+			{"r", "Search"},
+			{"Tab", i18n.T("Next")},
+			{"?", "Help"},
 		}
 	case 2:
 		keys = []struct{ key, desc string }{
-			{"↑/↓", "Navegar"},
-			{"Enter", "Conectar"},
-			{"d", "Eliminar"},
-			{"e", "Editar"},
-			{"p", "Password"},
-			{"r", "Refrescar"},
-			{"?", "Ayuda"},
+			{"↑/↓", "Navigate"},
+			{"Enter", "Connect"},
+			{"/", "Search"},
+			{"s", "Ordenar"},
+			{"e", "Edit"},
+			{"d", "Delete"},
+			{"p", i18n.T("Password")},
+			{"r", "Refresh"},
+			{"?", "Help"},
 		}
 	case 3:
 		keys = []struct{ key, desc string }{
-			{"↑/↓", "Navegar"},
-			{"Enter", "Conectar/Desconectar"},
-			{"e", "Editar"},
+			{"↑/↓", "Navigate"},
+			{"Enter", "Connect/Desconectar"},
+			{"e", "Edit"},
 			{"Ctrl+n", "Nueva VPN"},
-			{"r", "Refrescar"},
-			{"?", "Ayuda"},
+			{"r", "Refresh"},
+			{"?", "Help"},
 		}
 	case 4:
 		keys = []struct{ key, desc string }{
-			{"Tab/↓", "Navegar"},
+			{"Tab/↓", "Navigate"},
 			{"Enter", "Iniciar/Detener"},
 			{"←/→", "Banda"},
-			{"r", "Refrescar"},
-			{"?", "Ayuda"},
+			{"r", "Refresh"},
+			{"?", "Help"},
 		}
 	default:
 		keys = []struct{ key, desc string }{
-			{"Tab", "Navegar"},
+			{"Tab", "Navigate"},
 			{"r", "Refresh"},
-			{"?", "Ayuda"},
+			{"?", "Help"},
 			{"Ctrl+q", "Salir"},
 		}
 	}
 
+	const sep = " "
+	usado := 0
 	var parts []string
 	for _, k := range keys {
-		parts = append(parts,
-			theme.FooterKeyStyle.Render(" "+k.key+" "),
-			theme.FooterDescStyle.Render(" "+k.desc+" "),
-		)
+		bloque := theme.FooterKeyStyle.Render(" "+k.key+" ") +
+			theme.FooterDescStyle.Render(" "+k.desc+" ")
+		w := lipgloss.Width(bloque) + len(sep)
+		if usado+w > width {
+			break
+		}
+		parts = append(parts, bloque)
+		usado += w
 	}
-	return theme.FooterStyle.Width(100).Render(
-		lipgloss.JoinHorizontal(lipgloss.Center, parts...),
-	)
+
+	line := lipgloss.JoinHorizontal(lipgloss.Center, parts...)
+	if n := len(parts); n < len(keys) {
+		line += theme.FooterDescStyle.Render("…")
+	}
+
+	line = ansi.Truncate(line, width, "…")
+	if w := lipgloss.Width(line); w < width {
+		line += strings.Repeat(" ", width-w)
+	}
+	return theme.FooterStyle.Render(line)
 }
 
 func renderHelp(width, height int) string {
 	helpContent := theme.HelpStyle.Render(
 		lipgloss.JoinVertical(lipgloss.Left,
-			lipgloss.NewStyle().Foreground(theme.ColorPrimary).Bold(true).Render("Ayuda de SNet"),
+			lipgloss.NewStyle().Foreground(theme.ColorPrimary).Bold(true).Render("SNet Help"),
 			"",
-			"  Navegación:",
-			helpRow("Tab / Shift+Tab", "Cambiar entre vistas"),
-			helpRow("↑ / ↓ / k / j", "Navegar listas"),
-			helpRow("Enter", "Seleccionar / conectar"),
+			i18n.T("  Navigation:"),
+			helpRow("Tab / Shift+Tab", i18n.T("Switch between views")),
+			helpRow("↑ / ↓ / k / j", i18n.T("Navigate lists")),
+			helpRow("Enter", i18n.T("Select / connect")),
 			"",
 			"  Acciones:",
-			helpRow("r", "Refrescar estado / escanear"),
-			helpRow("e", "Editar conexión"),
-			helpRow("d", "Eliminar conexión"),
-			helpRow("Ctrl+n", "Nuevo (red / VPN / hotspot)"),
+			helpRow("r", i18n.T("Refresh status / scan")),
+			helpRow("/", i18n.T("Search the list (Esc clears)")),
+			helpRow("s", i18n.T("Change the list sort order")),
+			helpRow("x", i18n.T("Disconnect the active connection (Status)")),
+			helpRow("w", i18n.T("Turn Wi-Fi radio on/off (Status)")),
+			helpRow("e", i18n.T("Edit connection")),
+			helpRow("d", i18n.T("Delete connection")),
+			helpRow("p", i18n.T("View saved password (Wi-Fi)")),
+			helpRow("c", i18n.T("Copy the displayed password")),
+			helpRow("Ctrl+n", i18n.T("New (network / VPN / hotspot)")),
+			"",
+			"  Notas:",
+			helpRow(i18n.T("Saved"), i18n.T("press 'e' to open the connection editor")),
+			helpRow("VPN", i18n.T("Enter advances a field; on the last one, it creates (Ctrl+s always)")),
+			helpRow(i18n.T("Hotspot"), i18n.T("←/→ changes the band; requires 8+ characters")),
 			"",
 			"  General:",
-			helpRow("?", "Mostrar esta ayuda"),
-			helpRow("Ctrl+q / q", "Salir"),
+			helpRow("?", i18n.T("Show this help")),
+			helpRow("Ctrl+q / q", i18n.T("Salir")),
 			"",
-			lipgloss.NewStyle().Foreground(theme.ColorSubtle).Render("Presiona ? o Esc para cerrar"),
+			lipgloss.NewStyle().Foreground(theme.ColorSubtle).Render(i18n.T("Press ? or Esc to close")),
 		),
 	)
 	return lipgloss.Place(width, height,

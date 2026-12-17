@@ -2,6 +2,9 @@ package views
 
 import (
 	"fmt"
+	"strings"
+
+	"github.com/Stuko0/SNet/internal/icons"
 	"github.com/Stuko0/SNet/internal/network"
 	"github.com/Stuko0/SNet/internal/tui/theme"
 
@@ -10,9 +13,10 @@ import (
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
+
+	"github.com/Stuko0/SNet/internal/i18n"
 )
 
-// Estados del gestor VPN
 type vpnState int
 
 const (
@@ -20,13 +24,13 @@ const (
 	vpnIdle
 	vpnConnecting
 	vpnDisconnecting
-	vpnAddType   // seleccionar tipo de VPN a añadir
-	vpnAddConfig // configurar nueva VPN
+	vpnAddType
+	vpnAddConfig
+	vpnConfirmAdd
 	vpnDone
 	vpnError
 )
 
-// VPNListModel gestiona las conexiones VPN
 type VPNListModel struct {
 	state    vpnState
 	vpns     []network.VPNConnection
@@ -36,8 +40,7 @@ type VPNListModel struct {
 	toastErr error
 	err      error
 
-	// Estado para añadir VPN
-	addType     string // "openvpn", "wireguard", "sstp"
+	addType     string
 	addField    int
 	addName     textinput.Model
 	addServer   textinput.Model
@@ -45,7 +48,7 @@ type VPNListModel struct {
 	addUser     textinput.Model
 	addPassword textinput.Model
 	addIface    textinput.Model
-	addConfig   textinput.Model // ruta a archivo config (WireGuard)
+	addConfig   textinput.Model
 }
 
 func NewVPNList() VPNListModel {
@@ -56,11 +59,11 @@ func NewVPNList() VPNListModel {
 	return VPNListModel{
 		state:       vpnLoading,
 		spinner:     s,
-		addName:     newVPNInput("Nombre de la conexión VPN"),
+		addName:     newVPNInput(i18n.T("VPN connection name")),
 		addServer:   newVPNInput("Servidor (ej: vpn.example.com)"),
 		addPort:     newVPNInput("Puerto (ej: 1194)"),
 		addUser:     newVPNInput("Usuario"),
-		addPassword: newVPNPassword("Contraseña"),
+		addPassword: newVPNPassword(i18n.T("Password")),
 		addIface:    newVPNInput("Interfaz (ej: wg0)"),
 		addConfig:   newVPNInput("Ruta al archivo .conf (opcional)"),
 	}
@@ -123,7 +126,7 @@ func addVPN(name, vpnType, server, port, user, password string) tea.Msg {
 	case "sstp":
 		err = network.AddSSTPConnection(name, server, user, password)
 	default:
-		err = fmt.Errorf("tipo VPN no soportado: %s", vpnType)
+		err = fmt.Errorf("kind VPN no soportado: %s", vpnType)
 	}
 	return vpnActionMsg{action: "add", err: err}
 }
@@ -135,7 +138,7 @@ func (m VPNListModel) Update(msg tea.Msg) (VPNListModel, tea.Cmd) {
 		m.state = vpnIdle
 		if msg.err != nil {
 			m.err = msg.err
-			m.toast = "Error: " + msg.err.Error()
+			m.toast = errorMessage(msg.err)
 			m.state = vpnError
 			break
 		}
@@ -147,16 +150,16 @@ func (m VPNListModel) Update(msg tea.Msg) (VPNListModel, tea.Cmd) {
 	case vpnActionMsg:
 		m.state = vpnDone
 		if msg.err != nil {
-			m.toast = "✗ Error: " + msg.err.Error()
+			m.toast = errorMessage(msg.err)
 			m.toastErr = msg.err
 		} else {
 			switch msg.action {
 			case "connect":
-				m.toast = "✓ VPN conectada"
+				m.toast = icons.String(icons.IconCheck) + " VPN conectada"
 			case "disconnect":
-				m.toast = "✓ VPN desconectada"
+				m.toast = icons.String(icons.IconCheck) + " VPN desconectada"
 			case "add":
-				m.toast = "✓ VPN añadida"
+				m.toast = icons.String(icons.IconCheck) + i18n.T(" VPN added")
 			}
 			m.toastErr = nil
 			return m, fetchVPNs
@@ -186,6 +189,9 @@ func (m VPNListModel) Update(msg tea.Msg) (VPNListModel, tea.Cmd) {
 		if m.state == vpnAddConfig {
 			return m.handleAddConfigKey(msg)
 		}
+		if m.state == vpnConfirmAdd {
+			return m.handleAddConfirmKey(msg)
+		}
 		if m.state == vpnIdle || m.state == vpnConnecting {
 			return m.handleIdleKey(msg)
 		}
@@ -193,6 +199,12 @@ func (m VPNListModel) Update(msg tea.Msg) (VPNListModel, tea.Cmd) {
 
 	return m, nil
 }
+
+func (m VPNListModel) IsAdding() bool {
+	return m.state == vpnAddType || m.state == vpnAddConfig || m.state == vpnConfirmAdd
+}
+
+func (m VPNListModel) AcceptsText() bool { return m.state == vpnAddConfig }
 
 func (m VPNListModel) handleIdleKey(msg tea.KeyMsg) (VPNListModel, tea.Cmd) {
 	sel := m.getSelectedName()
@@ -292,12 +304,18 @@ func (m VPNListModel) handleAddTypeKey(msg tea.KeyMsg) (VPNListModel, tea.Cmd) {
 
 func (m VPNListModel) handleAddConfigKey(msg tea.KeyMsg) (VPNListModel, tea.Cmd) {
 	switch msg.String() {
-	case "esc":
+	case "esc", "ctrl+c":
 		m.state = vpnIdle
 		return m, nil
 
 	case "enter":
-		return m.doAddVPN()
+
+		if m.addField == m.addFieldCount()-1 {
+			return m.doAddVPN()
+		}
+		m.addField = (m.addField + 1) % m.addFieldCount()
+		m.updateAddFocus()
+		return m, nil
 
 	case "tab", "down":
 		m.addField = (m.addField + 1) % m.addFieldCount()
@@ -308,6 +326,9 @@ func (m VPNListModel) handleAddConfigKey(msg tea.KeyMsg) (VPNListModel, tea.Cmd)
 		m.addField = (m.addField - 1 + m.addFieldCount()) % m.addFieldCount()
 		m.updateAddFocus()
 		return m, nil
+
+	case "ctrl+s":
+		return m.doAddVPN()
 
 	default:
 		return m.updateAddField(msg)
@@ -360,11 +381,13 @@ func (m *VPNListModel) updateAddFocus() {
 	case 3:
 		if m.addType == "openvpn" {
 			m.addUser.Focus()
+		} else if m.addType == "wireguard" {
+			m.addConfig.Focus()
 		} else {
 			m.addPassword.Focus()
 		}
 	case 4:
-		_ = m.addConfig.Focus()
+		m.addPassword.Focus()
 	}
 }
 
@@ -384,22 +407,86 @@ func (m VPNListModel) updateAddField(msg tea.KeyMsg) (VPNListModel, tea.Cmd) {
 func (m VPNListModel) doAddVPN() (VPNListModel, tea.Cmd) {
 	name := m.addName.Value()
 	if name == "" {
-		m.toast = "✗ El nombre es obligatorio"
-		m.toastErr = fmt.Errorf("nombre vacío")
+		m.toast = icons.String(icons.IconClose) + " El name es obligatorio"
+		m.toastErr = fmt.Errorf("%s", i18n.T("empty name"))
 		m.state = vpnError
 		return m, nil
 	}
 
-	return m, func() tea.Msg {
-		return addVPN(
-			name,
-			m.addType,
-			m.addServer.Value(),
-			m.addPort.Value(),
-			m.addUser.Value(),
-			m.addPassword.Value(),
-		)
+	m.state = vpnConfirmAdd
+	return m, nil
+}
+
+func (m VPNListModel) handleAddConfirmKey(msg tea.KeyMsg) (VPNListModel, tea.Cmd) {
+	switch msg.String() {
+	case "enter", "y":
+		return m, func() tea.Msg {
+			return addVPN(
+				m.addName.Value(),
+				m.addType,
+				m.addServer.Value(),
+				m.addPort.Value(),
+				m.addUser.Value(),
+				m.addPassword.Value(),
+			)
+		}
+	case "esc", "n", "ctrl+c":
+		m.state = vpnAddConfig
+		return m, nil
 	}
+	return m, nil
+}
+
+func (m VPNListModel) renderAddConfirm() string {
+	row := func(label, value string) string {
+		if value == "" {
+			value = "-"
+		}
+		return "  " + theme.LabelStyle.Render(label+":") + " " + theme.ValueStyle.Render(truncatePlainToWidth(value, 40))
+	}
+
+	var rows []string
+	switch m.addType {
+	case "openvpn":
+		rows = []string{
+			row(i18n.T("Name"), m.addName.Value()),
+			row("Servidor", m.addServer.Value()),
+			row("Puerto", m.addPort.Value()),
+			row("Usuario", m.addUser.Value()),
+			row("Password", strings.Repeat("●", len([]rune(m.addPassword.Value())))),
+		}
+	case "wireguard":
+		rows = []string{
+			row(i18n.T("Name"), m.addName.Value()),
+			row("Interfaz", m.addIface.Value()),
+			row("Config", m.addConfig.Value()),
+		}
+	case "sstp":
+		rows = []string{
+			row(i18n.T("Name"), m.addName.Value()),
+			row("Servidor", m.addServer.Value()),
+			row("Usuario", m.addUser.Value()),
+			row("Password", strings.Repeat("●", len([]rune(m.addPassword.Value())))),
+		}
+	}
+
+	box := lipgloss.NewStyle().
+		Border(lipgloss.RoundedBorder()).
+		BorderForeground(theme.ColorPrimary).
+		Padding(1, 3).
+		Width(58).
+		Render(
+			lipgloss.JoinVertical(lipgloss.Left,
+				lipgloss.NewStyle().Foreground(theme.ColorPrimary).Bold(true).
+					Render(icons.String(icons.IconVPN)+" Create VPN "+fmt.Sprintf("(%s)", m.addType)),
+				"",
+				lipgloss.JoinVertical(lipgloss.Left, rows...),
+				"",
+				theme.OutputHintStyle.Render("  Enter/y: Create  Esc/n: Back to edit"),
+			),
+		)
+
+	return lipgloss.JoinVertical(lipgloss.Top, m.renderTableView(), "", box)
 }
 
 func (m VPNListModel) getSelectedName() string {
@@ -436,23 +523,25 @@ func (m VPNListModel) View() string {
 	switch m.state {
 	case vpnLoading:
 		return theme.CardStyle.Render(
-			theme.CardTitleStyle.Render("󰒄 VPN") + "\n\n" +
+			theme.CardTitleStyle.Render(icons.String(icons.IconVPN)+" VPN") + "\n\n" +
 				m.spinner.View() + " Cargando VPNs...",
 		)
 	case vpnConnecting:
 		return theme.CardStyle.Render(
-			theme.CardTitleStyle.Render("󰒄 VPN") + "\n\n" +
+			theme.CardTitleStyle.Render(icons.String(icons.IconVPN)+" VPN") + "\n\n" +
 				m.spinner.View() + " Conectando VPN...",
 		)
 	case vpnDisconnecting:
 		return theme.CardStyle.Render(
-			theme.CardTitleStyle.Render("󰒄 VPN") + "\n\n" +
+			theme.CardTitleStyle.Render(icons.String(icons.IconVPN)+" VPN") + "\n\n" +
 				m.spinner.View() + " Desconectando VPN...",
 		)
 	case vpnAddType:
 		return m.renderAddType()
 	case vpnAddConfig:
 		return m.renderAddConfig()
+	case vpnConfirmAdd:
+		return m.renderAddConfirm()
 	default:
 		view := m.renderTableView()
 		if m.state == vpnDone || m.state == vpnError {
@@ -463,18 +552,18 @@ func (m VPNListModel) View() string {
 }
 
 func (m VPNListModel) renderTableView() string {
-	title := theme.CardTitleStyle.Render("󰒄 VPN")
+	title := theme.CardTitleStyle.Render(icons.String(icons.IconVPN) + " VPN")
 	stats := fmt.Sprintf("  %d VPNs configuradas", len(m.vpns))
 
 	var body string
 	if len(m.vpns) == 0 {
-		body = "\n  No hay VPNs configuradas.\n  Presiona Ctrl+n para añadir una."
+		body = i18n.T("\\n  No VPNs configured.\\n  Press Ctrl+n to add one.")
 	} else {
 		body = theme.TableStyle.Render(m.table.View())
 	}
 
 	help := lipgloss.NewStyle().Foreground(theme.ColorSubtle).Render(
-		"  ↑/↓: Navegar  Enter: Conectar/Desconectar  Ctrl+n: Nueva VPN  r: Refrescar",
+		"  ↑/↓: Navigate  Enter: Connect/Desconectar  Ctrl+n: Nueva VPN  r: Refresh",
 	)
 
 	return theme.CardStyle.Render(
@@ -486,15 +575,15 @@ func (m VPNListModel) renderTableView() string {
 }
 
 func (m VPNListModel) renderAddType() string {
-	title := theme.CardTitleStyle.Render("󰒄 Nueva VPN")
+	title := theme.CardTitleStyle.Render(icons.String(icons.IconVPN) + " Nueva VPN")
 
 	types := []struct {
 		key  string
 		name string
 		desc string
 	}{
-		{"o", "OpenVPN", "Conexión estándar con servidor remoto"},
-		{"w", "WireGuard", "VPN moderna con claves públicas/privadas"},
+		{"o", "OpenVPN", i18n.T("Standard connection with a remote server")},
+		{"w", "WireGuard", i18n.T("Modern VPN with public/private keys")},
 		{"s", "SSTP", "Secure Socket Tunneling Protocol"},
 	}
 
@@ -507,7 +596,7 @@ func (m VPNListModel) renderAddType() string {
 	}
 
 	help := lipgloss.NewStyle().Foreground(theme.ColorSubtle).Render(
-		"  o/w/s: Seleccionar tipo  Esc: Cancelar",
+		"  o/w/s: Select kind  Esc: Cancel",
 	)
 
 	return theme.CardStyle.Render(
@@ -519,23 +608,31 @@ func (m VPNListModel) renderAddType() string {
 
 func (m VPNListModel) renderAddConfig() string {
 	title := theme.CardTitleStyle.Render(
-		fmt.Sprintf("󰒄 Configurar %s", m.addType),
+		icons.String(icons.IconVPN) + fmt.Sprintf(" Configurar %s", m.addType),
 	)
 
 	var fields []string
 
 	addField := func(label, cursor string, input textinput.Model) {
-		fields = append(fields, cursor+"  "+theme.LabelStyle.Render(label)+" "+input.View())
+
+		row := cursor + "  " + theme.LabelStyle.Render(label) + " " + input.View()
+		if cursor == "▸" {
+			row = truncateToWidth(row, 72)
+			row = lipgloss.NewStyle().Foreground(theme.ColorPrimary).Render("▸") + row[1:]
+		} else {
+			row = truncateToWidth(row, 72)
+		}
+		fields = append(fields, row)
 	}
 
 	cursor := func(idx int) string {
 		if m.addField == idx {
-			return lipgloss.NewStyle().Foreground(theme.ColorPrimary).Render("▸")
+			return "▸"
 		}
 		return " "
 	}
 
-	addField("Nombre:", cursor(0), m.addName)
+	addField("Name:", cursor(0), m.addName)
 	addField("Servidor:", cursor(1), m.addServer)
 
 	switch m.addType {
@@ -551,8 +648,8 @@ func (m VPNListModel) renderAddConfig() string {
 		addField("Password:", cursor(3), m.addPassword)
 	}
 
-	help := lipgloss.NewStyle().Foreground(theme.ColorSubtle).Render(
-		"  Tab/↓: Siguiente  Enter: Guardar  Esc: Cancelar",
+	help := theme.OutputHintStyle.Render(
+		i18n.T("  Tab/↓: Next  Shift+Tab/↑: Previous  Enter: Save (on last field)  Ctrl+s: Save  Esc: Cancel"),
 	)
 
 	return theme.CardStyle.Render(
@@ -564,19 +661,19 @@ func (m VPNListModel) renderAddConfig() string {
 
 func (m VPNListModel) renderToast() string {
 	style := theme.SuccessStyle
-	icon := "✓"
+	icon := icons.String(icons.IconCheck)
 	if m.toastErr != nil {
 		style = theme.ErrorStyle
-		icon = "✗"
+		icon = icons.String(icons.IconClose)
 	}
 	return theme.ToastStyle.Render(style.Render(icon + " " + m.toast))
 }
 
 func buildVPNTable(vpns []network.VPNConnection) table.Model {
 	columns := []table.Column{
-		{Title: "Nombre", Width: 24},
-		{Title: "Tipo", Width: 12},
-		{Title: "Estado", Width: 10},
+		{Title: i18n.T("Name"), Width: 24},
+		{Title: i18n.T("Type"), Width: 12},
+		{Title: i18n.T("Status"), Width: 10},
 	}
 
 	s := table.DefaultStyles()
